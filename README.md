@@ -25,3 +25,14 @@ Sous Windows, copier `Phoenix.vst3` dans `C:\Program Files\Common Files\VST3`.
 ## Info-bulles
 Le bouton « Info-bulles » en haut à droite active des explications au survol de chaque
 paramètre. L'option est désactivée par défaut et mémorisée avec le projet / le preset.
+
+## Sélecteurs et presets (Phoenix)
+Brightness et Type se choisissent d'un clic sur des boutons. Le menu « Presets » (et la liste de
+programmes de l'hôte) propose des points de départ : ce ne sont pas des réglages officiels,
+à affiner à l'oreille.
+
+## Code couleur et guide (Phoenix)
+Chaque mode a sa couleur. Brightness va du sombre (Opal, brun) au clair (Sapphire, bleu).
+Type : Luminescent (jaune, clair), Iridescent (orange, le plus saturé), Radiant (vert, propre),
+Luster (violet, discret), Dark Essence (bordeaux, sombre). Le bouton « Guide » affiche
+l'aide-mémoire : caractère mesuré de chaque mode et suggestions d'usage.

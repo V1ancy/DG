@@ -1,4 +1,4 @@
-name: Build Phoenix VST3
+name: Build DVIANCE VST3
 
 on:
   push:
@@ -26,10 +26,10 @@ jobs:
         run: cmake -B build -DCMAKE_BUILD_TYPE=Release
 
       - name: Build
-        run: cmake --build build --config Release --target Phoenix_VST3 --parallel
+        run: cmake --build build --config Release --target Phoenix_VST3 AuraExciter_VST3 LowBloom_VST3 --parallel
 
       - name: Upload
         uses: actions/upload-artifact@v4
         with:
-          name: Phoenix-VST3-${{ runner.os }}
-          path: build/Phoenix_artefacts/**/VST3/**
+          name: DVIANCE-VST3-${{ runner.os }}
+          path: build/*_artefacts/**/VST3/**

@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.22)
-project(PhoenixVST3 VERSION 1.1.0)
+project(DvianceVST3 VERSION 1.2.0)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -11,31 +11,32 @@ FetchContent_Declare(JUCE
     GIT_SHALLOW TRUE)
 FetchContent_MakeAvailable(JUCE)
 
-juce_add_plugin(Phoenix
-    COMPANY_NAME "DVIANCE"
-    PLUGIN_MANUFACTURER_CODE Dvnc
-    PLUGIN_CODE Phnx
-    FORMATS VST3 Standalone
-    PRODUCT_NAME "Phoenix"
-    VST3_CATEGORIES Fx Distortion
-    IS_SYNTH FALSE
-    NEEDS_MIDI_INPUT FALSE
-    NEEDS_MIDI_OUTPUT FALSE
-    COPY_PLUGIN_AFTER_BUILD TRUE)
+function(add_dviance_plugin TARGET PRODUCT CODE)
+    juce_add_plugin(${TARGET}
+        COMPANY_NAME "DVIANCE"
+        PLUGIN_MANUFACTURER_CODE Dvnc
+        PLUGIN_CODE ${CODE}
+        FORMATS VST3 Standalone
+        PRODUCT_NAME "${PRODUCT}"
+        VST3_CATEGORIES Fx
+        IS_SYNTH FALSE
+        NEEDS_MIDI_INPUT FALSE
+        NEEDS_MIDI_OUTPUT FALSE
+        COPY_PLUGIN_AFTER_BUILD TRUE)
+    target_sources(${TARGET} PRIVATE ${ARGN})
+    target_compile_definitions(${TARGET} PUBLIC
+        JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JUCE_VST3_CAN_REPLACE_VST2=0)
+    target_link_libraries(${TARGET}
+        PRIVATE juce::juce_audio_utils juce::juce_dsp
+        PUBLIC juce::juce_recommended_config_flags juce::juce_recommended_warning_flags)
+endfunction()
 
-target_sources(Phoenix PRIVATE
-    Source/Phoenix.h
-    Source/PluginProcessor.h
-    Source/PluginProcessor.cpp
-    Source/PluginEditor.h
-    Source/PluginEditor.cpp)
+add_dviance_plugin(Phoenix "Phoenix" Phnx
+    Source/Phoenix.h Source/PluginProcessor.h Source/PluginProcessor.cpp
+    Source/PluginEditor.h Source/PluginEditor.cpp)
 
-target_compile_definitions(Phoenix PUBLIC
-    JUCE_WEB_BROWSER=0
-    JUCE_USE_CURL=0
-    JUCE_VST3_CAN_REPLACE_VST2=0)
+add_dviance_plugin(AuraExciter "Aura Exciter" Aurx
+    Source/AuraExciter/AuraProcessor.cpp)
 
-target_link_libraries(Phoenix
-    PRIVATE juce::juce_audio_utils
-    PUBLIC juce::juce_recommended_config_flags
-           juce::juce_recommended_warning_flags)
+add_dviance_plugin(LowBloom "Low Bloom" Lbmx
+    Source/LowBloom/LowProcessor.cpp)
