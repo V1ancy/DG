@@ -6,7 +6,7 @@
 
 struct LowDsp
 {
-    struct Params { double tune = 80.0, drive = 0.4, octave = 0.5, mix = 0.3; };
+    struct Params { double tune = 80.0, drive = 0.4, octave = 0.5, mix = 0.3; bool listen = false; };
     struct Channel { Butter4 lp; Biquad dc, postLp, postHp;
                      void reset() { lp.reset(); dc.reset(); postLp.reset(); postHp.reset(); } };
 
@@ -39,6 +39,7 @@ struct LowDsp
 
         double h = (1.0 - p.octave) * odd + p.octave * even * 0.8;
         h = c.postHp.process (c.postLp.process (h));
-        return x + p.mix * h;
+        const double added = p.mix * h;
+        return p.listen ? added : x + added;    // écoute : seulement ce qui est ajouté
     }
 };

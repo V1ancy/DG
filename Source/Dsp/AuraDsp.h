@@ -6,7 +6,7 @@
 
 struct AuraDsp
 {
-    struct Params { double tune = 4500.0, harmonics = 0.5, color = 0.3, mix = 0.25; };
+    struct Params { double tune = 4500.0, harmonics = 0.5, color = 0.3, mix = 0.25; bool listen = false; };
     struct Channel { Butter4 hpIn, hpOut; AllPass1 ap1, ap2; double env = 0.0;
                      void reset() { hpIn.reset(); hpOut.reset(); ap1.reset(); ap2.reset(); env = 0.0; } };
 
@@ -50,6 +50,7 @@ struct AuraDsp
 
         y = c.hpOut.process (y);
         y = c.ap2.process (c.ap1.process (y));
-        return x + p.mix * 0.7 * y;
+        const double added = p.mix * 0.7 * y;
+        return p.listen ? added : x + added;    // écoute : seulement ce qui est ajouté
     }
 };

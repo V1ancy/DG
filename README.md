@@ -36,3 +36,11 @@ Chaque mode a sa couleur. Brightness va du sombre (Opal, brun) au clair (Sapphir
 Type : Luminescent (jaune, clair), Iridescent (orange, le plus saturé), Radiant (vert, propre),
 Luster (violet, discret), Dark Essence (bordeaux, sombre). Le bouton « Guide » affiche
 l'aide-mémoire : caractère mesuré de chaque mode et suggestions d'usage.
+
+## Aura Exciter et Low Bloom
+Même logique que le Phoenix : sélecteurs colorés (Caractère / Harmoniques), presets, bouton
+« Guide » et info-bulles. « Écoute harmoniques » ne laisse entendre que ce que le plugin ajoute.
+
+Low Bloom intègre un analyseur : clique sur « Analyser », lance la lecture du morceau quelques
+secondes, il affiche le spectre des graves, la note dominante, la part de sub et un Tune conseillé
+(1,5 x la note), applicable d'un clic avec « Appliquer à Tune ».
