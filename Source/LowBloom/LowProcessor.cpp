@@ -17,6 +17,7 @@ namespace
 
     const Colour kListenColour  (0xffd8ad3c);
     const Colour kAnalyseColour (0xffe0607a);
+    const Colour kSubColour     (0xff5a6fb8);
 
     EffectProcessor::APVTS::ParameterLayout layout()
     {
@@ -31,25 +32,29 @@ namespace
                StringArray { T ("Serré"), "Mixte", "Octave" }, 1));
         l.add (std::make_unique<AudioParameterFloat> (ParameterID { "mix", 1 }, "Mix",
                NormalisableRange<float> (0.f, 100.f, 0.01f), 30.f, AudioParameterFloatAttributes().withLabel ("%")));
+        l.add (std::make_unique<AudioParameterFloat> (ParameterID { "sub", 1 }, "Sub",
+               NormalisableRange<float> (0.f, 100.f, 0.01f), 0.f, AudioParameterFloatAttributes().withLabel ("%")));
         l.add (std::make_unique<AudioParameterBool> (ParameterID { "listen", 1 }, T ("Écoute harmoniques"), false));
         return l;
     }
 
     std::vector<EffectProcessor::Preset> presets()
     {
-        // tune Hz, drive %, harmoniques (0 serré, 1 mixte, 2 octave), mix %
-        auto P = [] (const char* n, float tune, float drive, int mode, float mix) {
+        // tune Hz, drive %, harmoniques (0 serré, 1 mixte, 2 octave), mix %, sub %
+        auto P = [] (const char* n, float tune, float drive, int mode, float mix, float sub) {
             return EffectProcessor::Preset { T (n), { { "tune", tune }, { "drive", drive },
-                                                      { "mode", (float) mode }, { "mix", mix }, { "listen", 0.f } } };
+                                                      { "mode", (float) mode }, { "mix", mix }, { "sub", sub }, { "listen", 0.f } } };
         };
         return {
-            P ("Neutre",                 80.f, 40.f, 1,  0.f),
-            P ("Kick",                   70.f, 45.f, 2, 30.f),
-            P ("Basse électrique",      100.f, 35.f, 1, 25.f),
-            P ("808 / sub",              60.f, 50.f, 2, 35.f),
-            P ("Synthé basse",           90.f, 40.f, 1, 30.f),
-            P ("Petites enceintes",      80.f, 55.f, 2, 40.f),
-            P ("Densité (serré)",       100.f, 60.f, 0, 30.f)
+            P ("Neutre",                 80.f, 40.f, 1,  0.f,  0.f),
+            P ("Kick",                   70.f, 45.f, 2, 30.f,  0.f),
+            P ("Basse électrique",      100.f, 35.f, 1, 25.f,  0.f),
+            P ("808 / sub",              60.f, 50.f, 2, 35.f,  0.f),
+            P ("Synthé basse",           90.f, 40.f, 1, 30.f,  0.f),
+            P ("Petites enceintes",      80.f, 55.f, 2, 40.f,  0.f),
+            P ("Densité (serré)",       100.f, 60.f, 0, 30.f,  0.f),
+            P ("Sub discret",           110.f, 40.f, 1, 15.f, 25.f),
+            P ("Basse + fond de sub",   110.f, 35.f, 1, 25.f, 40.f)
         };
     }
 
@@ -65,6 +70,9 @@ namespace
                           "Plus haut = harmoniques plus nombreuses, son plus dense et plus audible sur petits haut-parleurs.") },
             { "mode", T ("Harmoniques : type d'harmoniques générées. Ouvre le Guide pour le détail.") },
             { "mix", T ("Mix : niveau de ce qui est ajouté au signal d'origine. À 0 % le signal passe sans changement.") },
+            { "sub", T ("Sub : sous-octave tirée de la basse elle-même (principe de BassKit d'Airwindows), sans oscillateur. "
+                        "Elle suit la forme et le volume de la basse et s'arrête avec elle. Indépendant de Mix. "
+                        "Règle Tune au-dessus de la note grave (l'analyseur aide) ; à 100 %, le sub reste ~8 dB sous la note.") },
             { "listen", T ("Écoute harmoniques : n'entend que ce que le plugin ajoute. "
                            "À désactiver ensuite, sinon le signal d'origine est coupé.") } };
 
@@ -80,6 +88,8 @@ namespace
                 { T ("Serré"),  kModeColours[0], T ("Impaires (x3, x5) : dense, plus agressif"),       T ("Basse rock, densité") },
                 { "Mixte",      kModeColours[1], T ("Paires + impaires : polyvalent"),                 T ("Basse, synthé basse") },
                 { "Octave",     kModeColours[2], T ("Paires (x2, x4) : l'octave au-dessus"),           T ("Kick, 808, petites enceintes") } } },
+            { "SUB", T ("CE QUI EST AJOUTÉ (mesuré)"), T ("POUR QUOI (suggestion)"), {
+                { "Sub",        kSubColour,      T ("Octave en dessous, tirée de la basse : suit son volume, s'arrête en < 100 ms"), T ("Fond de sub discret, basse ou kick sans assise") } } },
             { "ANALYSEUR", "USAGE", "", {
                 { "Analyser",   kAnalyseColour,  T ("Lance la lecture du morceau (ou d'un passage typique), "
                                                     "attends quelques secondes, puis applique le Tune conseillé."), "" },
@@ -160,10 +170,12 @@ private:
         p.drive  = param ("drive") / 100.0;
         p.octave = kModeOctave[jlimit (0, 2, roundToInt (param ("mode")))];
         p.mix    = param ("mix") / 100.0;
+        p.sub    = param ("sub") / 100.0;
         p.listen = param ("listen") > 0.5f;
         dsp.update (p);
     }
     double processSample (int c, double x) override { return dsp.process (c, x); }
+    void processStereo (double& l, double& r) override { dsp.processStereo (l, r); }
 
     LowDsp dsp;
     AbstractFifo fifo { 1 << 17 };

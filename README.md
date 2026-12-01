@@ -49,3 +49,8 @@ secondes, il affiche le spectre des graves, la note dominante, la part de sub et
 Nouveau cœur : harmonique 2 propre (principe de Sweeten d'Airwindows, MIT), normalisée par le
 niveau de la bande, puis filtrée pour retirer les produits graves. Caractères : Doux (harmonique 2
 seule), Présence (+ touche d'harmonique 3) et Classique (ancien traitement, pour comparer).
+
+## Low Bloom : Sub
+Réglage « Sub » : sous-octave tirée de la basse elle-même, sans oscillateur (principe de BassKit
+d'Airwindows, MIT). La bande grave est redressée puis inversée une période sur deux : le sub suit
+la forme et le volume de la basse et s'arrête avec elle. Mono, discret (~8 dB sous la note à 100 %).

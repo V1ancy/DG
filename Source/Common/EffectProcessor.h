@@ -51,11 +51,27 @@ public:
         auto up = os.processSamplesUp (block);
         const auto n = up.getNumSamples();
 
-        for (size_t c = 0; c < std::min<size_t> (up.getNumChannels(), 2); ++c)
+        if (up.getNumChannels() >= 2)
         {
-            float* d = up.getChannelPointer (c);
+            float* l = up.getChannelPointer (0);
+            float* r = up.getChannelPointer (1);
             for (size_t i = 0; i < n; ++i)
-                d[i] = (float) processSample ((int) c, (double) d[i]);
+            {
+                double dl = l[i], dr = r[i];
+                processStereo (dl, dr);
+                l[i] = (float) dl;
+                r[i] = (float) dr;
+            }
+        }
+        else if (up.getNumChannels() == 1)
+        {
+            float* d = up.getChannelPointer (0);
+            for (size_t i = 0; i < n; ++i)
+            {
+                double dl = d[i], dr = d[i];
+                processStereo (dl, dr);
+                d[i] = (float) dl;
+            }
         }
         os.processSamplesDown (block);
     }
@@ -110,6 +126,8 @@ protected:
     virtual void prepareDsp (double oversampledRate) = 0;
     virtual void updateDsp() = 0;
     virtual double processSample (int channel, double x) = 0;
+    // Échantillon par échantillon sur les deux canaux à la fois (utile pour un traitement mono commun)
+    virtual void processStereo (double& l, double& r) { l = processSample (0, l); r = processSample (1, r); }
     virtual void analyseInput (const juce::AudioBuffer<float>&) {}
 
     float param (const char* id) const { return apvts.getRawParameterValue (id)->load(); }
