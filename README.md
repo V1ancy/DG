@@ -44,3 +44,8 @@ Même logique que le Phoenix : sélecteurs colorés (Caractère / Harmoniques), 
 Low Bloom intègre un analyseur : clique sur « Analyser », lance la lecture du morceau quelques
 secondes, il affiche le spectre des graves, la note dominante, la part de sub et un Tune conseillé
 (1,5 x la note), applicable d'un clic avec « Appliquer à Tune ».
+
+## Aura Exciter v2
+Nouveau cœur : harmonique 2 propre (principe de Sweeten d'Airwindows, MIT), normalisée par le
+niveau de la bande, puis filtrée pour retirer les produits graves. Caractères : Doux (harmonique 2
+seule), Présence (+ touche d'harmonique 3) et Classique (ancien traitement, pour comparer).
