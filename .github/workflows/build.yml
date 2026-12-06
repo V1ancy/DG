@@ -9,7 +9,13 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-latest, ubuntu-latest]
+        include:
+          - os: windows-latest
+            name: Windows
+          - os: macos-latest
+            name: macOS
+          - os: ubuntu-latest
+            name: Linux
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
@@ -23,13 +29,44 @@ jobs:
             libfontconfig1-dev libgl1-mesa-dev
 
       - name: Configure
-        run: cmake -B build -DCMAKE_BUILD_TYPE=Release
+        shell: bash
+        run: |
+          if [ "$RUNNER_OS" == "macOS" ]; then
+            cmake -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_OSX_ARCHITECTURES="arm64;x86_64" -DCMAKE_OSX_DEPLOYMENT_TARGET=10.13
+          else
+            cmake -B build -DCMAKE_BUILD_TYPE=Release
+          fi
 
       - name: Build
         run: cmake --build build --config Release --target Phoenix_VST3 AuraExciter_VST3 LowBloom_VST3 --parallel
 
-      - name: Upload
-        uses: actions/upload-artifact@v4
+      - name: Package (un zip par plugin)
+        shell: bash
+        run: |
+          mkdir -p dist
+          for P in Phoenix AuraExciter LowBloom; do
+            SRC=$(find build/${P}_artefacts -type d -name "*.vst3" -path "*VST3*" | head -1)
+            mkdir -p "pkg/$P"
+            cp -R "$SRC" "pkg/$P/"
+            if [ "$RUNNER_OS" == "Windows" ]; then
+              (cd "pkg/$P" && 7z a "../../dist/${P}-${{ matrix.name }}.zip" .)
+            else
+              (cd "pkg/$P" && zip -r -y "../../dist/${P}-${{ matrix.name }}.zip" .)
+            fi
+          done
+          ls -la dist
+
+      - uses: actions/upload-artifact@v4
         with:
-          name: DVIANCE-VST3-${{ runner.os }}
-          path: build/*_artefacts/**/VST3/**
+          name: Phoenix-${{ matrix.name }}
+          path: dist/Phoenix-${{ matrix.name }}.zip
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: AuraExciter-${{ matrix.name }}
+          path: dist/AuraExciter-${{ matrix.name }}.zip
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: LowBloom-${{ matrix.name }}
+          path: dist/LowBloom-${{ matrix.name }}.zip
