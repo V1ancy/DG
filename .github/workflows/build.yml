@@ -1,4 +1,4 @@
-name: Build DVIANCE VST3
+name: Build Dietcoke audio VST3
 
 on:
   push:
@@ -27,6 +27,13 @@ jobs:
           sudo apt-get install -y libasound2-dev libx11-dev libxcomposite-dev libxcursor-dev \
             libxext-dev libxinerama-dev libxrandr-dev libxrender-dev libfreetype-dev \
             libfontconfig1-dev libgl1-mesa-dev
+
+      - name: Tests des moteurs
+        shell: bash
+        run: |
+          if [ "$RUNNER_OS" == "Windows" ]; then exit 0; fi
+          c++ -O2 -std=c++17 tests/engine_test.cpp -o engine_test
+          ./engine_test
 
       - name: Configure
         shell: bash

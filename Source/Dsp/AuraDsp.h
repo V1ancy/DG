@@ -16,10 +16,9 @@ struct AuraDsp
 
     struct Params
     {
-        double tune = 4500.0, harmonics = 0.5, mix = 0.25;
+        double tune = 4500.0, mix = 0.15;
         int mode = Doux;
         double color = 0.35;      // dissymétrie, mode Classique uniquement
-        bool listen = false;
     };
 
     struct Channel
@@ -68,7 +67,7 @@ struct AuraDsp
             const double a = std::abs (hf);
             c.env = (a > c.env) ? atk * c.env + (1.0 - atk) * a
                                 : rel * c.env + (1.0 - rel) * a;
-            const double gain = 1.0 + p.harmonics * 12.0 / (1.0 + 8.0 * c.env);
+            const double gain = 1.0 + 6.0 / (1.0 + 8.0 * c.env);   // ancien réglage Harmonics à 50 %
             const double bias = p.color * 0.6;
             double y = std::tanh (hf * gain + bias) - std::tanh (bias);
             y = c.hpOut.process (y);
@@ -92,15 +91,16 @@ struct AuraDsp
             y += 0.35 * rms * (4.0 * h * h * h - 3.0 * h) * 0.5;
         }
 
-        y = c.hpOut.process (y);             // retire les différences de fréquences (graves)
-        return y * (0.25 + 0.75 * p.harmonics);
+        // Le niveau est fixé ici une fois pour toutes : seul Mix dose l'effet
+        // (à Mix 100 %, l'harmonique 2 sort ~3 dB sous la bande traitée).
+        return c.hpOut.process (y);          // retire les différences de fréquences (graves)
     }
 
-    double process (int i, double x)
+    // Ce qui est ajouté au canal i (le signal sec reste intact)
+    double added (int i, double x)
     {
         auto& c = ch[i];
         const double hf = c.hpIn.process (x);
-        const double added = p.mix * generate (c, hf);
-        return p.listen ? added : x + added;    // écoute : seulement ce qui est ajouté
+        return p.mix * generate (c, hf);
     }
 };

@@ -1,4 +1,4 @@
-# Phoenix VST3
+# Dietcoke audio : Phoenix, Aura Exciter, Low Bloom (VST3)
 
 Port C++/JUCE de `JClones_Phoenix.jsfx` (JClones, MIT — https://github.com/JClones/JSFXClones).
 
@@ -37,20 +37,23 @@ Type : Luminescent (jaune, clair), Iridescent (orange, le plus saturé), Radiant
 Luster (violet, discret), Dark Essence (bordeaux, sombre). Le bouton « Guide » affiche
 l'aide-mémoire : caractère mesuré de chaque mode et suggestions d'usage.
 
-## Aura Exciter et Low Bloom
-Même logique que le Phoenix : sélecteurs colorés (Caractère / Harmoniques), presets, bouton
-« Guide » et info-bulles. « Écoute harmoniques » ne laisse entendre que ce que le plugin ajoute.
+## Aura Exciter et Low Bloom (1.3)
+Interface commune dans le style de Smooth (`Source/Common/DgView.h`, `Look.h`, police Inter SIL OFL) :
+Presets, comparateur A/B, Bypass sans clic, Tips, potards anthracite, afficheur sombre, fenêtre redimensionnable.
+Les deux plugins partagent les mêmes noms : Tune, Caractère, Mix, Écoute. Chaque moteur ne calcule que
+« ce qui est ajouté » ; le signal sec reste intact (`Source/Common/EffectProcessor.h` fait le mélange).
 
-Low Bloom intègre un analyseur : clique sur « Analyser », lance la lecture du morceau quelques
-secondes, il affiche le spectre des graves, la note dominante, la part de sub et un Tune conseillé
-(1,5 x la note), applicable d'un clic avec « Appliquer à Tune ».
+Aura Exciter : harmonique 2 propre (principe de Sweeten d'Airwindows, MIT), normalisée par le niveau de la
+bande. Caractères Doux, Présence (+ harmonique 3), Classique (ancien traitement). Le potard Harmonics, qui
+faisait double emploi avec Mix, est retiré : Mix est le seul dosage.
 
-## Aura Exciter v2
-Nouveau cœur : harmonique 2 propre (principe de Sweeten d'Airwindows, MIT), normalisée par le
-niveau de la bande, puis filtrée pour retirer les produits graves. Caractères : Doux (harmonique 2
-seule), Présence (+ touche d'harmonique 3) et Classique (ancien traitement, pour comparer).
+Low Bloom : harmoniques sans fondamentale (bande grave mono normalisée par son enveloppe, polynômes de
+Tchebychev, filtrage entre Tune et 5 x Tune). La note d'origine n'est jamais modifiée. Dureté règle la part
+des rangs élevés. Sub : sous-octave tirée de la basse (principe de BassKit d'Airwindows, MIT), ~7 dB sous la
+note à 100 %. Analyseur intégré : note dominante, part de sub, Tune conseillé (1,5 x la note).
 
-## Low Bloom : Sub
-Réglage « Sub » : sous-octave tirée de la basse elle-même, sans oscillateur (principe de BassKit
-d'Airwindows, MIT). La bande grave est redressée puis inversée une période sur deux : le sub suit
-la forme et le volume de la basse et s'arrête avec elle. Mono, discret (~8 dB sous la note à 100 %).
+## Tests
+```
+c++ -O2 -std=c++17 tests/engine_test.cpp -o engine_test && ./engine_test   # moteurs DSP, sans JUCE
+cmake -B build -DDG_TESTS=ON && cmake --build build --target LowBloomSnapshot   # capture de l'interface
+```

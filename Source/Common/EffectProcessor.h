@@ -2,10 +2,28 @@
 #include <juce_audio_processors/juce_audio_processors.h>
 #include <juce_dsp/juce_dsp.h>
 #include <map>
-#include "AutoEditor.h"
+#include <functional>
 
-// Base commune : stéréo/mono, suréchantillonnage x2 (limite l'aliasing des
-// saturations), presets, état sauvegardé, éditeur générique.
+// Base commune d'Aura Exciter et Low Bloom : stéréo/mono, suréchantillonnage x2 (limite
+// l'aliasing des non-linéarités), presets, comparateur A/B, Bypass et Écoute sans clic,
+// mesures pour l'affichage, état sauvegardé (taille de la fenêtre comprise).
+//
+// Chaque plugin ne calcule que « ce qui est ajouté » ; le signal sec reste intact et la base fait
+// le mélange : sortie = sec x (1 - écoute) + ajout, le tout fondu par le Bypass.
+
+// Description de l'interface fournie par chaque plugin (voir DgView.h)
+struct UiSpec
+{
+    struct Knob { juce::String id, title; };
+    std::vector<Knob> knobs;                                     // le premier est le réglage principal
+    juce::String knobsTitle, displayTitle, bottomTitle;
+    juce::String choiceId, choiceTitle;
+    juce::StringArray choiceText;                                // description affichée de chaque option
+    juce::String listenText;
+    std::map<juce::String, juce::String> tips;                   // id -> info-bulle
+    std::function<std::unique_ptr<juce::Component>()> display;   // contenu du grand afficheur
+};
+
 class EffectProcessor : public juce::AudioProcessor
 {
 public:
@@ -18,10 +36,15 @@ public:
         : AudioProcessor (BusesProperties()
                           .withInput  ("Input",  juce::AudioChannelSet::stereo(), true)
                           .withOutput ("Output", juce::AudioChannelSet::stereo(), true)),
-          apvts (*this, nullptr, "PARAMS", std::move (layout)),
+          apvts (*this, nullptr, "PARAMS", withCommon (std::move (layout))),
           pluginName (n), subtitle (sub), presetBank (std::move (presetList)) {}
 
     APVTS apvts;
+    UiSpec uiSpec;
+    float uiScale = 1.0f;
+
+    // Mesures pour l'affichage (dB, crête lissée)
+    std::atomic<float> meterInDb { -100.0f }, meterAddDb { -100.0f };
 
     void prepareToPlay (double sr, int maxBlock) override
     {
@@ -29,7 +52,13 @@ public:
         os.initProcessing ((size_t) maxBlock);
         os.reset();
         setLatencySamples (juce::roundToInt (os.getLatencyInSamples()));
-        prepareDsp (sr * 2.0);
+        const double osRate = sr * 2.0;
+        rampCoef = 1.0 - std::exp (-1.0 / (0.010 * osRate));           // fondus de ~10 ms
+        meterRel = std::exp (-1.0 / (0.300 * osRate));
+        wetGain = bypassOn() ? 0.0 : 1.0;
+        listenGain = listenOn() ? 1.0 : 0.0;
+        pkIn = pkAdd = 0.0;
+        prepareDsp (osRate);
     }
     void releaseResources() override {}
 
@@ -44,48 +73,52 @@ public:
     void processBlock (juce::AudioBuffer<float>& buf, juce::MidiBuffer&) override
     {
         juce::ScopedNoDenormals noDenormals;
+        for (int c = getTotalNumInputChannels(); c < getTotalNumOutputChannels(); ++c)
+            buf.clear (c, 0, buf.getNumSamples());
         analyseInput (buf);
         updateDsp();
+
+        const double wetTarget = bypassOn() ? 0.0 : 1.0, listenTarget = listenOn() ? 1.0 : 0.0;
 
         juce::dsp::AudioBlock<float> block (buf);
         auto up = os.processSamplesUp (block);
         const auto n = up.getNumSamples();
+        const bool stereo = up.getNumChannels() >= 2;
+        float* l = up.getChannelPointer (0);
+        float* r = stereo ? up.getChannelPointer (1) : l;
 
-        if (up.getNumChannels() >= 2)
+        for (size_t i = 0; i < n; ++i)
         {
-            float* l = up.getChannelPointer (0);
-            float* r = up.getChannelPointer (1);
-            for (size_t i = 0; i < n; ++i)
-            {
-                double dl = l[i], dr = r[i];
-                processStereo (dl, dr);
-                l[i] = (float) dl;
-                r[i] = (float) dr;
-            }
-        }
-        else if (up.getNumChannels() == 1)
-        {
-            float* d = up.getChannelPointer (0);
-            for (size_t i = 0; i < n; ++i)
-            {
-                double dl = d[i], dr = d[i];
-                processStereo (dl, dr);
-                d[i] = (float) dl;
-            }
+            const double xl = l[i], xr = r[i];
+            double al = 0.0, ar = 0.0;
+            addedStereo (xl, xr, al, ar);
+
+            wetGain    += (wetTarget - wetGain) * rampCoef;
+            listenGain += (listenTarget - listenGain) * rampCoef;
+            const double dry = 1.0 - listenGain * wetGain;
+
+            l[i] = (float) (xl * dry + wetGain * al);
+            if (stereo) r[i] = (float) (xr * dry + wetGain * ar);
+
+            pkIn  = std::max (std::max (std::abs (xl), std::abs (xr)), pkIn * meterRel);
+            pkAdd = std::max (std::max (std::abs (al), std::abs (ar)) * wetGain, pkAdd * meterRel);
         }
         os.processSamplesDown (block);
+
+        auto toDb = [] (double v) { return (float) juce::jmax (-100.0, 20.0 * std::log10 (v + 1.0e-9)); };
+        meterInDb.store (toDb (pkIn));
+        meterAddDb.store (toDb (pkAdd));
     }
 
-    juce::AudioProcessorEditor* createEditor() override
-    {
-        return new AutoEditor (*this, apvts, pluginName, subtitle, uiSpec);
-    }
+    juce::AudioProcessorEditor* createEditor() override;
     bool hasEditor() const override { return true; }
 
     const juce::String getName() const override { return pluginName; }
+    const juce::String& getSubtitle() const { return subtitle; }
     bool acceptsMidi() const override { return false; }
     bool producesMidi() const override { return false; }
     double getTailLengthSeconds() const override { return 0.0; }
+    juce::AudioProcessorParameter* getBypassParameter() const override { return apvts.getParameter ("bypass"); }
 
     int getNumPrograms() override { return std::max (1, (int) presetBank.size()); }
     int getCurrentProgram() override { return currentProgram; }
@@ -101,44 +134,87 @@ public:
         for (auto& [id, value] : presetBank[(size_t) i].values)
             setParam (id, value);
     }
+    juce::StringArray presetNames() const
+    {
+        juce::StringArray s;
+        for (auto& p : presetBank) s.add (p.name);
+        return s;
+    }
 
     void getStateInformation (juce::MemoryBlock& dest) override
     {
-        if (auto xml = apvts.copyState().createXml()) copyXmlToBinary (*xml, dest);
+        auto state = apvts.copyState();
+        state.setProperty ("editorScale", uiScale, nullptr);
+        if (auto xml = state.createXml()) copyXmlToBinary (*xml, dest);
     }
     void setStateInformation (const void* data, int size) override
     {
         if (auto xml = getXmlFromBinary (data, size))
             if (xml->hasTagName (apvts.state.getType()))
-                apvts.replaceState (juce::ValueTree::fromXml (*xml));
+            {
+                auto state = juce::ValueTree::fromXml (*xml);
+                uiScale = juce::jlimit (0.6f, 1.6f, (float) (double) state.getProperty ("editorScale", 1.0));
+                apvts.replaceState (state);
+            }
     }
 
     // Règle un paramètre en valeur réelle (Hz, %, index…) et prévient l'hôte
     void setParam (const juce::String& id, float value)
     {
         if (auto* p = apvts.getParameter (id))
+        {
+            p->beginChangeGesture();
             p->setValueNotifyingHost (p->convertTo0to1 (value));
+            p->endChangeGesture();
+        }
     }
+    float param (const char* id) const { return apvts.getRawParameterValue (id)->load(); }
+
+    // Comparateur A/B : deux mémoires de réglages (Tips n'est pas mémorisé)
+    void selectAB (int slot)
+    {
+        if (slot == currentAB) return;
+        abState[currentAB] = apvts.copyState();
+        if (abState[slot].isValid())
+        {
+            const bool tips = param ("tips") > 0.5f;
+            apvts.replaceState (abState[slot].createCopy());
+            setParam ("tips", tips ? 1.0f : 0.0f);
+        }
+        currentAB = slot;
+    }
+    void copyToOtherSlot() { abState[1 - currentAB] = apvts.copyState(); }
+    int currentAB = 0;
 
     double getBaseRate() const { return baseRate.load(); }
 
 protected:
     virtual void prepareDsp (double oversampledRate) = 0;
     virtual void updateDsp() = 0;
-    virtual double processSample (int channel, double x) = 0;
-    // Échantillon par échantillon sur les deux canaux à la fois (utile pour un traitement mono commun)
-    virtual void processStereo (double& l, double& r) { l = processSample (0, l); r = processSample (1, r); }
+    // Ce qui est ajouté à chaque canal, échantillon par échantillon (au double de la fréquence)
+    virtual void addedStereo (double l, double r, double& al, double& ar) = 0;
     virtual void analyseInput (const juce::AudioBuffer<float>&) {}
 
-    float param (const char* id) const { return apvts.getRawParameterValue (id)->load(); }
-
-    UiSpec uiSpec;
-
 private:
+    static APVTS::ParameterLayout withCommon (APVTS::ParameterLayout l)
+    {
+        l.add (std::make_unique<juce::AudioParameterBool> (juce::ParameterID { "bypass", 1 }, "Bypass", false));
+        l.add (std::make_unique<juce::AudioParameterBool> (juce::ParameterID { "tips", 1 }, "Tips", true));
+        return l;
+    }
+    bool bypassOn() const { return param ("bypass") > 0.5f; }
+    bool listenOn() const
+    {
+        auto* v = apvts.getRawParameterValue ("listen");
+        return v != nullptr && v->load() > 0.5f;
+    }
+
     juce::String pluginName, subtitle;
     std::vector<Preset> presetBank;
     int currentProgram = 0;
+    juce::ValueTree abState[2];
     std::atomic<double> baseRate { 44100.0 };
+    double rampCoef = 0.001, meterRel = 0.999, wetGain = 1.0, listenGain = 0.0, pkIn = 0.0, pkAdd = 0.0;
     juce::dsp::Oversampling<float> os { 2, 1, juce::dsp::Oversampling<float>::filterHalfBandFIREquiripple, true, false };
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (EffectProcessor)
