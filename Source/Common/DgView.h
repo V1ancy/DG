@@ -49,7 +49,7 @@ class DgView : public juce::Component, private juce::Timer
 public:
     static constexpr int baseW = 1120, baseH = 552;
 
-    explicit DgView (EffectProcessor& p) : proc (p), spec (p.uiSpec)
+    explicit DgView (DgProcessor& p) : proc (p), spec (p.uiSpec)
     {
         setLookAndFeel (&lnf);
         auto tip = [this] (const juce::String& id) { auto it = spec.tips.find (id); return it != spec.tips.end() ? it->second : juce::String(); };
@@ -105,21 +105,26 @@ public:
         addAndMakeVisible (tipsBtn);
         tipsAtt = std::make_unique<ButtonAtt> (proc.apvts, "tips", tipsBtn);
 
-        // sélecteur de caractère
-        if (auto* choice = dynamic_cast<juce::AudioParameterChoice*> (proc.apvts.getParameter (spec.choiceId)))
-            for (int i = 0; i < choice->choices.size(); ++i)
-            {
-                auto b = std::make_unique<juce::TextButton> (choice->choices[i]);
-                b->setTooltip (i < spec.choiceText.size() ? spec.choiceText[i] : juce::String());
-                b->onClick = [this, i] { proc.setParam (spec.choiceId, (float) i); };
-                addAndMakeVisible (*b);
-                choiceBtn.push_back (std::move (b));
-            }
+        // sélecteurs (caractère, type…) et interrupteur de sortie
+        for (size_t c = 0; c < spec.choices.size(); ++c)
+        {
+            groups.push_back ({});
+            auto& ch = spec.choices[c];
+            if (auto* choice = dynamic_cast<juce::AudioParameterChoice*> (proc.apvts.getParameter (ch.id)))
+                for (int i = 0; i < choice->choices.size(); ++i)
+                {
+                    auto b = std::make_unique<juce::TextButton> (choice->choices[i]);
+                    b->setTooltip (i < ch.text.size() ? ch.text[i] : juce::String());
+                    b->onClick = [this, c, i] { proc.setParam (spec.choices[c].id, (float) i); };
+                    addAndMakeVisible (*b);
+                    groups.back().buttons.push_back (std::move (b));
+                }
+        }
 
-        listenBtn.setButtonText (spec.listenText);
-        listenBtn.setTooltip (tip ("listen"));
-        addAndMakeVisible (listenBtn);
-        listenAtt = std::make_unique<ButtonAtt> (proc.apvts, "listen", listenBtn);
+        toggleBtn.setButtonText (spec.toggleText);
+        toggleBtn.setTooltip (tip (spec.toggleId));
+        addAndMakeVisible (toggleBtn);
+        toggleAtt = std::make_unique<ButtonAtt> (proc.apvts, spec.toggleId, toggleBtn);
 
         if (spec.display) { display = spec.display(); if (display) addAndMakeVisible (*display); }
 
@@ -151,10 +156,16 @@ public:
         bottomPanel  = { 20, 410, 1080, 122 };
         if (display) display->setBounds (312, 74, 772, 306);   // rangée du titre (boutons) + afficheur
 
-        if (knobs.size() <= 2)
+        if (knobs.size() <= 3)
         {
+            // un grand potard principal, les autres en petit dessous
             if (knobs.size() > 0) knobs[0]->slider.setBounds (76, 112, 150, 150);
-            if (knobs.size() > 1) knobs[1]->slider.setBounds (151 - 31, 304, 62, 62);
+            if (knobs.size() == 2) knobs[1]->slider.setBounds (151 - 31, 304, 62, 62);
+            if (knobs.size() == 3)
+            {
+                knobs[1]->slider.setBounds (92 - 31, 304, 62, 62);
+                knobs[2]->slider.setBounds (210 - 31, 304, 62, 62);
+            }
         }
         else
         {
@@ -165,12 +176,19 @@ public:
             }
         }
 
-        choiceCol = { 36, 446, 4 * 96, 80 };
-        for (size_t i = 0; i < choiceBtn.size(); ++i)
-            choiceBtn[i]->setBounds (choiceCol.getX() + (int) i * 112, 466, 106, 28);
-        choiceCol.setWidth ((int) choiceBtn.size() * 112 - 6);
-        outCol = { 744, 446, 340, 80 };
-        listenBtn.setBounds (outCol.getX(), 466, outCol.getWidth(), 26);
+        // groupes de boutons côte à côte, interrupteur de sortie à droite
+        int gx = 36;
+        const int bw = groups.size() > 1 ? 100 : 106, step = bw + 6;
+        for (auto& gr : groups)
+        {
+            for (size_t i = 0; i < gr.buttons.size(); ++i)
+                gr.buttons[i]->setBounds (gx + (int) i * step, 466, bw, 28);
+            gr.area = { gx, 446, (int) gr.buttons.size() * step - 6, 80 };
+            gx += (int) gr.buttons.size() * step + 22;
+        }
+        const int ox = std::max (744, gx + 2);
+        outCol = { ox, 446, 1084 - ox, 80 };
+        toggleBtn.setBounds (outCol.getX(), 466, outCol.getWidth(), 26);
     }
 
     void paint (juce::Graphics& g) override
@@ -194,7 +212,7 @@ public:
         g.drawHorizontalLine (57, 20.0f, (float) baseW - 20.0f);
 
         drawPanel (g, knobsPanel, spec.knobsTitle);
-        if (knobs.size() <= 2)
+        if (knobs.size() <= 3)
         {
             if (knobs.size() > 0)
             {
@@ -206,7 +224,7 @@ public:
                 g.setFont (ui::font (16.0f, 2));
                 g.drawText (valueText (knobs[0]->id), b.getCentreX() - 70, b.getBottom() - 2, 140, 22, Justification::centred);
             }
-            if (knobs.size() > 1) drawKnobCaption (g, *knobs[1], 14, 12);
+            for (size_t i = 1; i < knobs.size(); ++i) drawKnobCaption (g, *knobs[i], 14, 12);
         }
         else
             for (auto& k : knobs) drawKnobCaption (g, *k, 16, 13);
@@ -214,22 +232,33 @@ public:
         drawPanel (g, displayPanel, spec.displayTitle);
 
         drawPanel (g, bottomPanel, spec.bottomTitle);
-        ui::caption (g, choiceCol.withHeight (14), spec.choiceTitle);
-        const int sel = juce::jlimit (0, juce::jmax (0, spec.choiceText.size() - 1), roundToInt (proc.param (spec.choiceId.toRawUTF8())));
-        if (sel < spec.choiceText.size())
+        for (size_t c = 0; c < groups.size(); ++c)
         {
-            g.setColour (ui::sub);
-            g.setFont (ui::font (11.5f, 2));
-            g.drawFittedText (spec.choiceText[sel], choiceCol.getX(), 498, 680, 30, Justification::centredLeft, 2, 1.0f);
+            const auto& ch = spec.choices[c];
+            const auto& area = groups[c].area;
+            ui::caption (g, area.withHeight (14), ch.title);
+            const int sel = roundToInt (proc.param (ch.id.toRawUTF8()));
+            if (juce::isPositiveAndBelow (sel, ch.text.size()))
+            {
+                g.setColour (ui::sub);
+                g.setFont (ui::font (11.5f, 2));
+                const int w = groups.size() > 1 ? area.getWidth() : 680;
+                g.drawFittedText (ch.text[sel], area.getX(), 498, w, 30, Justification::centredLeft, 2, 1.0f);
+            }
         }
-        ui::caption (g, outCol.withHeight (14), "SORTIE");
+        ui::caption (g, outCol.withHeight (14), spec.toggleTitle);
     }
 
     void timerCallback() override
     {
-        const int sel = roundToInt (proc.param (spec.choiceId.toRawUTF8()));
-        for (size_t i = 0; i < choiceBtn.size(); ++i)
-            choiceBtn[i]->setToggleState ((int) i == sel, juce::dontSendNotification);
+        int selHash = 0;
+        for (size_t c = 0; c < groups.size(); ++c)
+        {
+            const int sel = roundToInt (proc.param (spec.choices[c].id.toRawUTF8()));
+            selHash = selHash * 16 + sel + 1;
+            for (size_t i = 0; i < groups[c].buttons.size(); ++i)
+                groups[c].buttons[i]->setToggleState ((int) i == sel, juce::dontSendNotification);
+        }
         abBtn[0].setToggleState (proc.currentAB == 0, juce::dontSendNotification);
         abBtn[1].setToggleState (proc.currentAB == 1, juce::dontSendNotification);
 
@@ -237,7 +266,7 @@ public:
         if (tips && tooltipWindow == nullptr) tooltipWindow = std::make_unique<juce::TooltipWindow> (this, 600);
         else if (! tips && tooltipWindow != nullptr) tooltipWindow.reset();
 
-        if (sel != lastSel) { lastSel = sel; repaint (bottomPanel); }
+        if (selHash != lastSel) { lastSel = selHash; repaint (bottomPanel); }
     }
 
 private:
@@ -258,6 +287,7 @@ private:
         {
             const float v = prm->convertFrom0to1 (prm->getValue());
             const auto unit = prm->getLabel();
+            if (unit == "dB") return ui::num (v, 1, true) + " dB";
             if (unit == "Hz") return v >= 1000.0f ? ui::num (v / 1000.0f, 2) + " kHz" : ui::num (v, v < 100.0f ? 1 : 0) + " Hz";
             return ui::num (v, 0) + (unit.isNotEmpty() ? " " + unit : juce::String());
         }
@@ -289,20 +319,21 @@ private:
         g.drawText (title, r.getX() + 16, r.getY() + 10, 300, 16, juce::Justification::centredLeft);
     }
 
-    EffectProcessor& proc;
+    DgProcessor& proc;
     const UiSpec& spec;
     HardwareLookAndFeel lnf;
 
     std::vector<std::unique_ptr<Knob>> knobs;
     juce::ComboBox presetBox;
     juce::TextButton abBtn[2], copyBtn, bypassBtn { "Bypass" };
-    std::vector<std::unique_ptr<juce::TextButton>> choiceBtn;
-    juce::ToggleButton tipsBtn, listenBtn;
-    std::unique_ptr<ButtonAtt> tipsAtt, bypassAtt, listenAtt;
+    struct Group { std::vector<std::unique_ptr<juce::TextButton>> buttons; juce::Rectangle<int> area; };
+    std::vector<Group> groups;
+    juce::ToggleButton tipsBtn, toggleBtn;
+    std::unique_ptr<ButtonAtt> tipsAtt, bypassAtt, toggleAtt;
     std::unique_ptr<juce::TooltipWindow> tooltipWindow;
     std::unique_ptr<juce::Component> display;
 
-    juce::Rectangle<int> knobsPanel, displayPanel, bottomPanel, choiceCol, outCol;
+    juce::Rectangle<int> knobsPanel, displayPanel, bottomPanel, outCol;
     int lastSel = -1;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (DgView)
@@ -312,7 +343,7 @@ private:
 class DgEditor : public juce::AudioProcessorEditor
 {
 public:
-    explicit DgEditor (EffectProcessor& p) : AudioProcessorEditor (&p), proc (p), view (p)
+    explicit DgEditor (DgProcessor& p) : AudioProcessorEditor (&p), proc (p), view (p)
     {
         const float scale = juce::jlimit (0.6f, 1.6f, proc.uiScale);
         addAndMakeVisible (view);
@@ -332,8 +363,8 @@ public:
     }
 
     bool ready = false;
-    EffectProcessor& proc;
+    DgProcessor& proc;
     DgView view;
 };
 
-inline juce::AudioProcessorEditor* EffectProcessor::createEditor() { return new DgEditor (*this); }
+inline juce::AudioProcessorEditor* DgProcessor::createEditor() { return new DgEditor (*this); }

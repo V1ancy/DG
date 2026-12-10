@@ -1,7 +1,7 @@
 import os, sys
 from manlib import Manual
 
-m = Manual("Phoenix", "1.2.0",
+m = Manual("Phoenix", "1.3.0",
            "Saturation et coloration façon bande, d'après le JSFX JClones Phoenix.",
            "VST3 (Windows, macOS).", accent="#b8452c", header="#f5e4de")
 
@@ -10,18 +10,19 @@ m.p("Phoenix ajoute de la chaleur, du corps et une saturation douce, dans l'espr
     "potard dose le traitement, deux sélecteurs choisissent sa couleur. On l'utilise sur une piste pour l'épaissir, sur un "
     "bus pour coller les éléments, ou légèrement sur le master.")
 m.p("C'est un port en C++ (JUCE) du JSFX <b>JClones Phoenix</b>, publié sous licence MIT par JClones, lui-même inspiré du "
-    "Crane Song Phoenix. Le traitement suit le JSFX d'origine ; l'interface, les presets, le guide et les info-bulles sont "
+    "Crane Song Phoenix. Le traitement suit le JSFX d'origine ; l'interface, les presets, l'afficheur et les info-bulles sont "
     "propres à cette version.")
 
 m.install("Phoenix")
 
 m.h1("3. L'interface")
-m.p("La fenêtre réunit trois potards (<b>Input Trim</b>, <b>Process</b>, <b>Output Trim</b>), deux rangées de boutons "
-    "colorés pour <b>Brightness</b> et <b>Type</b>, la case <b>Auto Gain</b>, le menu <b>Presets</b>, le bouton "
-    "<b>Guide</b> et le bouton <b>Info-bulles</b>. Chaque mode a sa couleur, reprise dans le guide.")
-m.p("Le bouton <b>Info-bulles</b>, en haut à droite, affiche une explication au survol de chaque réglage. Il est désactivé "
-    "par défaut et son état est mémorisé avec le projet et les presets. Le bouton <b>Guide</b> ouvre un aide-mémoire du "
-    "caractère mesuré de chaque mode, avec des suggestions d'usage.")
+m.p("L'interface reprend celle de Smooth. En haut : le menu <b>Presets</b>, le comparateur <b>A / B</b> (et A \u2192 B pour "
+    "copier), <b>Bypass</b> sans clic et <b>Tips</b> pour les info-bulles. À gauche, le grand potard <b>Process</b>, avec "
+    "<b>Input</b> et <b>Output</b> en dessous (double-clic : valeur par défaut). À droite, l'afficheur montre la réponse en "
+    "fréquence du réglage en cours, mesurée sur une copie du moteur à \u221218 dBFS, les niveaux d'entrée et de sortie et "
+    "leur écart. En bas, le panneau <b>Couleur</b> regroupe <b>Brightness</b>, <b>Type</b> et <b>Auto Gain</b>, avec une "
+    "description du choix en cours. La fenêtre se redimensionne en gardant ses proportions.")
+m.image(os.path.join(os.path.dirname(os.path.abspath(__file__)), "phoenix_interface.png"), 170, 84)
 
 m.h1("4. Les réglages")
 m.p("<b>Input Trim</b> (−10 à +10 dB) est le gain appliqué avant le traitement. Plus le signal entre fort, plus la "
@@ -92,6 +93,6 @@ m.table([
     ["Auto Gain", "Off / On", "Off"],
 ], [40, 90, 40])
 m.space(16)
-m.sm("Phoenix 1.2.0 — Dietcoke audio. Code DSP dérivé de JClones_Phoenix.jsfx (JClones, licence MIT, "
+m.sm("Phoenix 1.3.0 — Dietcoke audio. Code DSP dérivé de JClones_Phoenix.jsfx (JClones, licence MIT, "
      "github.com/JClones/JSFXClones). Construit avec JUCE.")
 m.build(sys.argv[1])

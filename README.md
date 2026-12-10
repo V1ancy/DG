@@ -37,9 +37,13 @@ Type : Luminescent (jaune, clair), Iridescent (orange, le plus saturé), Radiant
 Luster (violet, discret), Dark Essence (bordeaux, sombre). Le bouton « Guide » affiche
 l'aide-mémoire : caractère mesuré de chaque mode et suggestions d'usage.
 
-## Aura Exciter et Low Bloom (1.3)
-Interface commune dans le style de Smooth (`Source/Common/DgView.h`, `Look.h`, police Inter SIL OFL) :
+## Interface (1.3)
+Phoenix, Aura Exciter et Low Bloom partagent une interface dans le style de Smooth (`Source/Common/DgView.h`, `Look.h`, police Inter SIL OFL) :
 Presets, comparateur A/B, Bypass sans clic, Tips, potards anthracite, afficheur sombre, fenêtre redimensionnable.
+L'afficheur de Phoenix montre la réponse en fréquence du réglage en cours (mesurée sur une copie du moteur)
+et les niveaux d'entrée/sortie. Les identifiants de paramètres de Phoenix sont inchangés.
+
+## Aura Exciter et Low Bloom (1.3)
 Les deux plugins partagent les mêmes noms : Tune, Caractère, Mix, Écoute. Chaque moteur ne calcule que
 « ce qui est ajouté » ; le signal sec reste intact (`Source/Common/EffectProcessor.h` fait le mélange).
 

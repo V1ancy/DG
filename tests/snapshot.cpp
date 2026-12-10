@@ -1,6 +1,5 @@
 // Capture de l'interface en PNG après passage d'un signal de test (pas de fenêtre nécessaire)
 #include "../Source/Common/DgView.h"
-juce::AudioProcessor* JUCE_CALLTYPE createPluginFilter();
 
 static void findButtons (juce::Component& c, const juce::String& text, std::vector<juce::Button*>& out)
 {
@@ -15,7 +14,7 @@ int main (int argc, char** argv)
 {
     juce::ScopedJuceInitialiser_GUI init;
     std::unique_ptr<juce::AudioProcessor> p (createPluginFilter());
-    auto& ep = static_cast<EffectProcessor&> (*p);
+    auto& ep = static_cast<DgProcessor&> (*p);
     p->setPlayConfigDetails (2, 2, 48000, 512);
     p->prepareToPlay (48000, 512);
     if (argc > 2) p->setCurrentProgram (std::atoi (argv[2]));
@@ -44,7 +43,7 @@ int main (int argc, char** argv)
     { juce::Graphics g (img); v.paintEntireComponent (g, true); }
     juce::File out (argc > 1 ? argv[1] : "/tmp/ui.png"); out.deleteFile();
     juce::FileOutputStream os (out); juce::PNGImageFormat().writeImageToStream (img, os);
-    std::printf ("%s latency %d in %.1f add %.1f\n", p->getName().toRawUTF8(), p->getLatencySamples(), ep.meterInDb.load(), ep.meterAddDb.load());
+    std::printf ("%s latency %d in %.1f add %.1f\n", p->getName().toRawUTF8(), p->getLatencySamples(), ep.meterInDb.load(), ep.meterAddDb.load() > -99.0f ? ep.meterAddDb.load() : ep.meterOutDb.load());
     ed.reset(); p.reset();
     return 0;
 }

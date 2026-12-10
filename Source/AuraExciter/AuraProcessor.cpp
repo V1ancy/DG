@@ -49,13 +49,11 @@ namespace
         u.displayTitle = "EXCITATION";
         u.bottomTitle = "HARMONIQUES";
         u.knobs = { { "tune", "TUNE" }, { "mix", "MIX" } };
-        u.choiceId = "character";
-        u.choiceTitle = T ("CARACTÈRE");
-        u.choiceText = {
+        u.choices = { { "character", T ("CARACTÈRE"), {
             T ("Doux : harmonique 2 seule, comme Sweeten d'Airwindows. Le plus naturel, sans fréquence parasite sur une note seule."),
             T ("Présence : harmonique 2 et une touche d'harmonique 3. Plus de mordant pour une voix en retrait ou un mix terne."),
-            T ("Classique : l'ancien traitement, conservé pour comparer. Plus métallique, remonte aussi un peu la bande d'origine.") };
-        u.listenText = T ("Écoute (seulement ce qui est ajouté)");
+            T ("Classique : l'ancien traitement, conservé pour comparer. Plus métallique, remonte aussi un peu la bande d'origine.") } } };
+        u.toggleText = T ("Écoute (seulement ce qui est ajouté)");
         u.tips = {
             { "tune", T ("Tune : fréquence à partir de laquelle les aigus sont isolés puis excités (1 à 12 kHz). "
                          "Plus bas = plus de haut-médium enrichi, plus haut = seulement l'air et la brillance.") },

@@ -1,44 +1,23 @@
 #pragma once
-#include <juce_audio_processors/juce_audio_processors.h>
+#include "Common/EffectProcessor.h"
 #include <array>
 #include "Phoenix.h"
 
-class PhoenixAudioProcessor : public juce::AudioProcessor
+class PhoenixAudioProcessor : public DgProcessor
 {
 public:
     PhoenixAudioProcessor();
-    ~PhoenixAudioProcessor() override = default;
 
     void prepareToPlay (double sampleRate, int samplesPerBlock) override;
-    void releaseResources() override {}
-    bool isBusesLayoutSupported (const BusesLayout&) const override;
+    using AudioProcessor::processBlock;
     void processBlock (juce::AudioBuffer<float>&, juce::MidiBuffer&) override;
 
-    juce::AudioProcessorEditor* createEditor() override;
-    bool hasEditor() const override { return true; }
-
-    const juce::String getName() const override { return "Phoenix"; }
-    bool acceptsMidi() const override { return false; }
-    bool producesMidi() const override { return false; }
-    double getTailLengthSeconds() const override { return 0.0; }
-
-    int getNumPrograms() override;
-    int getCurrentProgram() override { return currentProgram; }
-    void setCurrentProgram (int) override;
-    const juce::String getProgramName (int) override;
-    void changeProgramName (int, const juce::String&) override {}
-
-    void getStateInformation (juce::MemoryBlock&) override;
-    void setStateInformation (const void*, int) override;
-
-    juce::AudioProcessorValueTreeState apvts;
+    double getRate() const { return rate.load(); }
 
 private:
-    static juce::AudioProcessorValueTreeState::ParameterLayout createLayout();
-
-    int currentProgram = 0;
     std::array<PhoenixChannel, 2> ch;
-    std::atomic<float> *pIn, *pProc, *pOut, *pBright, *pType, *pAuto;
+    std::atomic<double> rate { 48000.0 };
+    double wetGain = 1.0, rampCoef = 0.001, meterRel = 0.999, pkIn = 0.0, pkOut = 0.0;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (PhoenixAudioProcessor)
 };

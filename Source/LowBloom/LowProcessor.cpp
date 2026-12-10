@@ -55,13 +55,11 @@ namespace
         u.displayTitle = "ANALYSE DES GRAVES";
         u.bottomTitle = "HARMONIQUES";
         u.knobs = { { "tune", "TUNE" }, { "hardness", T ("DURETÉ") }, { "mix", "MIX" }, { "sub", "SUB" } };
-        u.choiceId = "mode";
-        u.choiceTitle = T ("CARACTÈRE");
-        u.choiceText = {
+        u.choices = { { "mode", T ("CARACTÈRE"), {
             T ("Serré : harmoniques impaires (x3, x5). Graves plus denses et plus mordants, sans toucher à la note."),
             T ("Mixte : harmoniques paires et impaires (x2 à x5). Le réglage polyvalent."),
-            T ("Octave : harmoniques paires (x2, x4, x6), dont l'octave au-dessus. Du poids sur petites enceintes sans charger le sub.") };
-        u.listenText = T ("Écoute (seulement ce qui est ajouté)");
+            T ("Octave : harmoniques paires (x2, x4, x6), dont l'octave au-dessus. Du poids sur petites enceintes sans charger le sub.") } } };
+        u.toggleText = T ("Écoute (seulement ce qui est ajouté)");
         u.tips = {
             { "tune", T ("Tune : les graves sous cette fréquence servent de source aux harmoniques (30 à 200 Hz). "
                          "Les harmoniques sont ajoutées au-dessus de Tune, la note elle-même n'est jamais modifiée. "
