@@ -72,6 +72,7 @@ namespace
                         "à 100 %, environ 7 dB sous la note. Règle Tune au-dessus de la note grave.") },
             { "listen", T ("Écoute : n'entend que ce que le plugin ajoute (harmoniques et sub). À désactiver ensuite, sinon le signal d'origine est coupé.") } };
         u.display = [&proc] { return makeAnalyzer (proc); };
+        u.displayHeight = 70;
         return u;
     }
 }
@@ -151,7 +152,7 @@ private:
 };
 
 // ============================================================================
-// Afficheur : spectre des graves, note dominante, part de sub, Tune conseillé
+// Encart d'analyse : note dominante, part de sub, Tune conseillé
 namespace
 {
     class LowAnalyzerDisplay : public Component, private Timer
@@ -185,122 +186,39 @@ namespace
 
         void resized() override
         {
-            int x = getWidth();
-            auto place = [&] (Button& b, int w) { x -= w; b.setBounds (x, 0, w, 22); x -= 6; };
-            place (applyButton, 126);
-            place (resetButton, 72);
+            int x = 0;
+            auto place = [&] (Button& b, int w) { b.setBounds (x, 0, w, 26); x += w + 6; };
             place (analyseButton, 86);
+            place (resetButton, 72);
+            place (applyButton, 132);
         }
 
+        // Encart minimal : boutons, état, puis une ligne de résultats (note, Tune conseillé, part de sub)
         void paint (Graphics& g) override
         {
-            const auto d = Rectangle<float> (0, 24, (float) getWidth(), (float) getHeight() - 24);
-            ui::drawDisplay (g, d, 4.0f);
-
             const auto res = proc.analyzer.result();
-            const float tune = proc.param ("tune");
-            const bool has = proc.analyzer.numFrames() > 0;
+            const bool has = proc.analyzer.numFrames() > 0, on = proc.analysing.load();
+            String status = on ? T ("Écoute en cours") : (has ? T ("Analyse en pause") : T ("Clique sur Analyser et lance la lecture"));
+            if (on && has && ! res.valid && res.levelDb < -75.0) status = T ("Pas assez de graves");
+            g.setColour (on ? ui::amber.darker (0.35f) : ui::sub);
+            g.setFont (ui::font (11.0f, 2));
+            g.drawText (status, 308, 0, getWidth() - 308, 26, Justification::centredLeft);
 
-            // --- spectre 20-250 Hz (échelle log)
-            const auto pa = Rectangle<float> (d.getX() + 22, d.getY() + 30, 440, d.getHeight() - 62);
-            const double fLo = 20.0, fHi = 250.0;
-            auto xOf = [&] (double hz) { return pa.getX() + (float) (std::log (hz / fLo) / std::log (fHi / fLo)) * pa.getWidth(); };
-
-            g.setColour (ui::dispSub);
-            g.setFont (ui::font (9.0f, 3, 0.12f));
-            g.drawText ("SPECTRE", pa.getX(), d.getY() + 12, 200, 12, Justification::centredLeft);
-            for (double hz : { 30.0, 50.0, 100.0, 200.0 })
-            {
-                const float x = xOf (hz);
-                g.setColour (ui::dispLine);
-                g.drawVerticalLine ((int) x, pa.getY(), pa.getBottom());
-                g.setColour (ui::dispSub);
-                g.setFont (ui::font (9.0f, 2));
-                g.drawText (String ((int) hz), (int) x - 20, (int) pa.getBottom() + 4, 40, 12, Justification::centred);
-            }
-            g.setColour (ui::dispLine);
-            g.drawHorizontalLine ((int) pa.getBottom(), pa.getX(), pa.getRight());
-
-            // zone source (sous Tune) et zone des harmoniques (Tune à 5 x Tune)
-            const float xt = xOf (jlimit (fLo, fHi, (double) tune));
-            g.setColour (ui::amber.withAlpha (0.07f));
-            g.fillRect (Rectangle<float> (xt, pa.getY(), pa.getRight() - xt, pa.getHeight()));
-
-            if (has)
-            {
-                const int pts = 180;
-                std::vector<double> db ((size_t) pts);
-                double maxDb = -200.0;
-                for (int i = 0; i < pts; ++i)
-                {
-                    const double hz = fLo * std::pow (fHi / fLo, (double) i / (pts - 1));
-                    db[(size_t) i] = 10.0 * std::log10 (proc.analyzer.powerAt (hz) + 1e-30);
-                    maxDb = std::max (maxDb, db[(size_t) i]);
-                }
-                Path curve, area;
-                for (int i = 0; i < pts; ++i)
-                {
-                    const double hz = fLo * std::pow (fHi / fLo, (double) i / (pts - 1));
-                    const float norm = (float) jlimit (0.0, 1.0, (db[(size_t) i] - (maxDb - 48.0)) / 48.0);
-                    const float x = xOf (hz), y = pa.getBottom() - norm * (pa.getHeight() - 6.0f);
-                    if (i == 0) { curve.startNewSubPath (x, y); area.startNewSubPath (x, pa.getBottom()); }
-                    else curve.lineTo (x, y);
-                    area.lineTo (x, y);
-                }
-                area.lineTo (pa.getRight(), pa.getBottom());
-                area.closeSubPath();
-                g.setGradientFill (ColourGradient (ui::amber.withAlpha (0.28f), 0, pa.getY(), ui::amber.withAlpha (0.02f), 0, pa.getBottom(), false));
-                g.fillPath (area);
-                g.setColour (ui::dispInk);
-                g.strokePath (curve, PathStrokeType (1.5f));
-            }
-            else
-            {
-                g.setColour (ui::dispSub);
-                g.setFont (ui::font (12.0f, 2));
-                g.drawText (T ("Clique sur Analyser et lance la lecture"), pa, Justification::centred);
-            }
-
-            // Tune et note détectée
-            g.setColour (ui::amber);
-            g.fillRect (xt - 0.75f, pa.getY(), 1.5f, pa.getHeight());
-            g.setFont (ui::font (9.0f, 3, 0.1f));
-            g.drawText ("TUNE", (int) xt + 4, (int) pa.getY() + 2, 40, 12, Justification::left);
-            if (res.valid)
-            {
-                const float xn = xOf (jlimit (fLo, fHi, res.freq));
-                g.setColour (ui::cool);
-                g.fillRect (xn - 0.75f, pa.getY() + 16, 1.5f, pa.getHeight() - 16);
-            }
-
-            // --- lectures (comme sur Smooth)
-            const float cx = d.getX() + 500, cw = 200;
-            float y = d.getY() + 12;
-            const bool on = proc.analysing.load();
-            String status = on ? T ("ÉCOUTE EN COURS") : (has ? T ("ANALYSE EN PAUSE") : T ("EN ATTENTE"));
-            if (on && has && ! res.valid && res.levelDb < -75.0) status = T ("PAS ASSEZ DE GRAVES");
-            g.setColour (on ? ui::amber : ui::dispSub);
-            g.setFont (ui::font (9.0f, 3, 0.12f));
-            g.drawText (status, (int) cx, (int) y, (int) cw, 12, Justification::centredLeft);
-            y += 24;
-
-            auto readout = [&] (const String& label, const String& value, Colour c, float size)
-            {
-                g.setColour (ui::dispSub);
-                g.setFont (ui::font (9.0f, 3, 0.12f));
-                g.drawText (label, (int) cx, (int) y, (int) cw, 12, Justification::centredLeft);
-                g.setColour (c);
-                g.setFont (ui::font (size, 2));
-                g.drawText (value, (int) cx, (int) y + 13, (int) cw, (int) size + 6, Justification::centredLeft);
-                y += size + 32;
-            };
             const String dash = T ("\xe2\x80\x94");
-            readout ("NOTE DOMINANTE", res.valid ? String (BassAnalyzer::noteName (res.freq)) + "  " + ui::num ((float) res.freq, 1) + " Hz" : dash, ui::dispInk, 18.0f);
-            readout (T ("TUNE CONSEILLÉ"), res.valid ? ui::num ((float) BassAnalyzer::suggestedTune (res.freq), 0) + " Hz" : dash, ui::amber, 16.0f);
-            readout ("PART DE SUB (< 60 Hz)", res.valid ? ui::num ((float) (100.0 * res.subShare), 0) + " %" : dash, ui::dispInk, 16.0f);
-            readout (T ("DURÉE ANALYSÉE"), has ? ui::num ((float) ((double) res.frames / (4.0 * proc.analyzer.binHz())), 1) + " s" : dash, ui::dispInk, 14.0f);
-
-            ui::meterBar (g, { d.getRight() - 44, d.getY() + 28, 30, d.getHeight() - 60 }, proc.meterAddDb.load(), "AJOUT");
+            struct R { String label, value; };
+            const R rd[3] = { { "NOTE", res.valid ? String (BassAnalyzer::noteName (res.freq)) + "  " + ui::num ((float) res.freq, 1) + " Hz" : dash },
+                              { T ("TUNE CONSEILLÉ"), res.valid ? ui::num ((float) BassAnalyzer::suggestedTune (res.freq), 0) + " Hz" : dash },
+                              { "SUB (< 60 Hz)", res.valid ? ui::num ((float) (100.0 * res.subShare), 0) + " %" : dash } };
+            const int cw = getWidth() / 3;
+            for (int i = 0; i < 3; ++i)
+            {
+                g.setColour (ui::sub);
+                g.setFont (ui::font (9.5f, 3, 0.12f));
+                g.drawText (rd[i].label, i * cw, 36, cw, 12, Justification::centredLeft);
+                g.setColour (i == 1 && res.valid ? ui::amber.darker (0.35f) : ui::ink);
+                g.setFont (ui::font (14.0f, 2));
+                g.drawText (rd[i].value, i * cw, 50, cw, 20, Justification::centredLeft);
+            }
             applyButton.setEnabled (res.valid);
         }
 

@@ -20,9 +20,9 @@ m.install("Aura Exciter")
 m.h1("3. L'interface")
 m.p("L'interface reprend celle de Smooth. En haut : le menu <b>Presets</b>, le comparateur <b>A / B</b> (et A \u2192 B), "
     "<b>Bypass</b> sans clic et <b>Tips</b> pour les info-bulles. À gauche, les potards <b>Tune</b> et <b>Mix</b>. À droite, "
-    "l'afficheur <b>Excitation</b> montre la zone traitée, les harmoniques ajoutées selon le caractère, le niveau d'entrée, "
-    "le niveau de l'ajout et leur écart. En bas, le <b>Caractère</b> et l'<b>Écoute</b>.")
-m.image(os.path.join(os.path.dirname(os.path.abspath(__file__)), "aura_interface.png"), 170, 84)
+    "le panneau <b>Harmoniques</b> réunit le <b>Caractère</b> et l'<b>Écoute</b>, puis deux rangées de LED (une tous les "
+    "3 dB) : le niveau d'entrée et celui de ce qui est ajouté.")
+m.image(os.path.join(os.path.dirname(os.path.abspath(__file__)), "aura_interface.png"), 858, 416)
 
 m.h1("4. Les réglages")
 m.p("<b>Tune</b> (1 à 12 kHz, 4,5 kHz par défaut) est la fréquence à partir de laquelle les aigus sont isolés puis excités. "

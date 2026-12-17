@@ -39,9 +39,9 @@ l'aide-mémoire : caractère mesuré de chaque mode et suggestions d'usage.
 
 ## Interface (1.3)
 Phoenix, Aura Exciter et Low Bloom partagent une interface dans le style de Smooth (`Source/Common/DgView.h`, `Look.h`, police Inter SIL OFL) :
-Presets, comparateur A/B, Bypass sans clic, Tips, potards anthracite, afficheur sombre, fenêtre redimensionnable.
-L'afficheur de Phoenix montre la réponse en fréquence du réglage en cours (mesurée sur une copie du moteur)
-et les niveaux d'entrée/sortie. Les identifiants de paramètres de Phoenix sont inchangés.
+Presets, comparateur A/B, Bypass sans clic, Tips, potards anthracite, fenêtre redimensionnable.
+Affichage minimal (1.4) : deux rangées de LED de niveau, une tous les 3 dB (entrée et sortie pour Phoenix,
+entrée et ajout pour Aura Exciter et Low Bloom) ; Low Bloom garde son analyse des graves en une ligne. Les identifiants de paramètres de Phoenix sont inchangés.
 
 ## Aura Exciter et Low Bloom (1.3)
 Les deux plugins partagent les mêmes noms : Tune, Caractère, Mix, Écoute. Chaque moteur ne calcule que

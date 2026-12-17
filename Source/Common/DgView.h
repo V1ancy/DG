@@ -1,5 +1,5 @@
-// Interface commune d'Aura Exciter et Low Bloom, dans le style de Smooth (Dietcoke audio) :
-// façade gris chaud, potards anthracite, afficheur sombre encastré, police Inter.
+// Interface commune de Phoenix, Aura Exciter et Low Bloom, dans le style de Smooth (Dietcoke audio) :
+// façade gris chaud, potards anthracite, police Inter. Affichage minimal : deux rangées de LED de niveau.
 #pragma once
 #include <juce_audio_utils/juce_audio_utils.h>
 #include "EffectProcessor.h"
@@ -25,29 +25,34 @@ inline void caption (juce::Graphics& g, juce::Rectangle<int> r, const juce::Stri
     g.drawHorizontalLine (r.getCentreY(), (float) (r.getX() + tw + 10), (float) r.getRight());
 }
 
-// Barre de niveau verticale sur l'afficheur (comme les VU de Smooth)
-inline void meterBar (juce::Graphics& g, juce::Rectangle<float> r, float db, const juce::String& label, float floorDb = -60.0f)
+// Rangée de LED de niveau, une LED tous les 3 dB de -48 à 0 dBFS (les deux dernières en rouge)
+inline void ledRow (juce::Graphics& g, juce::Rectangle<int> r, float db, const juce::String& label)
 {
-    g.setColour (dispSub);
-    g.setFont (font (9.0f, 3, 0.12f));
-    g.drawText (label, r.withY (r.getY() - 16).withHeight (12).expanded (14, 0), juce::Justification::centred);
-    g.setColour (dispLine);
-    g.fillRect (r);
-    const float t = juce::jlimit (0.0f, 1.0f, (db - floorDb) / -floorDb);
-    auto fill = r.withTop (r.getBottom() - t * r.getHeight()).reduced (1.0f, 0);
-    g.setGradientFill (juce::ColourGradient (amber, 0, r.getBottom(), dispInk, 0, r.getY(), false));
-    g.fillRect (fill);
-    g.setColour (dispSub);
-    g.setFont (font (10.0f, 2));
-    g.drawText (db < -99 ? T ("\xe2\x88\x92\xe2\x88\x9e") : num (db, 1), r.withY (r.getBottom() + 4).withHeight (14).expanded (14, 0),
-                juce::Justification::centred);
+    constexpr int n = 16;
+    g.setColour (sub);
+    g.setFont (font (9.5f, 3, 0.12f));
+    g.drawText (label, r.withWidth (52), juce::Justification::centredLeft);
+    auto leds = r.withTrimmedLeft (56).withTrimmedRight (70).toFloat();
+    const float gap = 4.0f, w = (leds.getWidth() - gap * (n - 1)) / n, h = 9.0f, y = leds.getCentreY() - h * 0.5f;
+    for (int k = 0; k < n; ++k)
+    {
+        const auto led = juce::Rectangle<float> (leds.getX() + k * (w + gap), y, w, h);
+        const float levelOn = -48.0f + 3.0f * (float) (k + 1) - 1.5f;
+        const auto on = k >= n - 2 ? warn : amber;
+        g.setColour (db >= levelOn ? on : ink.withAlpha (0.13f));
+        g.fillRoundedRectangle (led, 2.0f);
+    }
+    g.setColour (ink);
+    g.setFont (font (12.0f, 2));
+    g.drawText (db < -99 ? T ("\xe2\x88\x92\xe2\x88\x9e") : num (db, 1) + " dB", r.withTrimmedLeft (r.getWidth() - 64), juce::Justification::centredRight);
 }
 } // namespace ui
 
 class DgView : public juce::Component, private juce::Timer
 {
 public:
-    static constexpr int baseW = 1120, baseH = 552;
+    static constexpr int baseW = 858;
+    int baseH = 416;
 
     explicit DgView (DgProcessor& p) : proc (p), spec (p.uiSpec)
     {
@@ -128,6 +133,10 @@ public:
 
         if (spec.display) { display = spec.display(); if (display) addAndMakeVisible (*display); }
 
+        // hauteur : celle des potards, ou plus si la colonne de droite le demande
+        const int content = 34 + 100 * (int) groups.size() + 58 + (display ? spec.displayHeight + 26 : 0) + 76;
+        panelH = std::max (326, content);
+        baseH = 70 + panelH + 20;
         setSize (baseW, baseH);
         startTimerHz (30);
     }
@@ -151,44 +160,52 @@ public:
         place (abBtn[0], 32, 10);
         place (presetBox, 170, 0);
 
-        knobsPanel   = { 20, 70, 262, 326 };
-        displayPanel = { 296, 70, 804, 326 };
-        bottomPanel  = { 20, 410, 1080, 122 };
-        if (display) display->setBounds (312, 74, 772, 306);   // rangée du titre (boutons) + afficheur
+        knobsPanel = { 20, 70, 262, panelH };
+        rightPanel = { 296, 70, baseW - 316, panelH };
+        const int ky = (panelH - 326) / 2;   // potards centrés verticalement
 
         if (knobs.size() <= 3)
         {
             // un grand potard principal, les autres en petit dessous
-            if (knobs.size() > 0) knobs[0]->slider.setBounds (76, 112, 150, 150);
-            if (knobs.size() == 2) knobs[1]->slider.setBounds (151 - 31, 304, 62, 62);
+            if (knobs.size() > 0) knobs[0]->slider.setBounds (76, 112 + ky, 150, 150);
+            if (knobs.size() == 2) knobs[1]->slider.setBounds (151 - 31, 304 + ky, 62, 62);
             if (knobs.size() == 3)
             {
-                knobs[1]->slider.setBounds (92 - 31, 304, 62, 62);
-                knobs[2]->slider.setBounds (210 - 31, 304, 62, 62);
+                knobs[1]->slider.setBounds (92 - 31, 304 + ky, 62, 62);
+                knobs[2]->slider.setBounds (210 - 31, 304 + ky, 62, 62);
             }
         }
         else
         {
             for (size_t i = 0; i < knobs.size() && i < 4; ++i)
             {
-                const int cx = i % 2 == 0 ? 92 : 210, top = i < 2 ? 116 : 254;
+                const int cx = i % 2 == 0 ? 92 : 210, top = (i < 2 ? 116 : 254) + ky;
                 knobs[i]->slider.setBounds (cx - 42, top, 84, 84);
             }
         }
 
-        // groupes de boutons côte à côte, interrupteur de sortie à droite
-        int gx = 36;
-        const int bw = groups.size() > 1 ? 100 : 106, step = bw + 6;
+        // colonne de droite : sélecteurs l'un sous l'autre, sortie, encart, niveaux
+        const int x0 = rightPanel.getX() + 16, w = rightPanel.getWidth() - 32;
+        int y = rightPanel.getY() + 34;
         for (auto& gr : groups)
         {
-            for (size_t i = 0; i < gr.buttons.size(); ++i)
-                gr.buttons[i]->setBounds (gx + (int) i * step, 466, bw, 28);
-            gr.area = { gx, 446, (int) gr.buttons.size() * step - 6, 80 };
-            gx += (int) gr.buttons.size() * step + 22;
+            const int n = (int) gr.buttons.size();
+            const int bw = std::min (106, (w - 6 * (n - 1)) / std::max (1, n));
+            for (int i = 0; i < n; ++i)
+                gr.buttons[(size_t) i]->setBounds (x0 + i * (bw + 6), y + 20, bw, 28);
+            gr.area = { x0, y, w, 94 };
+            y += 100;
         }
-        const int ox = std::max (744, gx + 2);
-        outCol = { ox, 446, 1084 - ox, 80 };
-        toggleBtn.setBounds (outCol.getX(), 466, outCol.getWidth(), 26);
+        outCol = { x0, y, w, 50 };
+        toggleBtn.setBounds (x0, y + 20, std::min (w, 300), 26);
+        y += 58;
+        if (display)
+        {
+            displayArea = { x0, y, w, 14 };
+            display->setBounds (x0, y + 20, w, spec.displayHeight);
+            y += spec.displayHeight + 26;
+        }
+        metersArea = { x0, rightPanel.getBottom() - 76, w, 62 };
     }
 
     void paint (juce::Graphics& g) override
@@ -229,9 +246,7 @@ public:
         else
             for (auto& k : knobs) drawKnobCaption (g, *k, 16, 13);
 
-        drawPanel (g, displayPanel, spec.displayTitle);
-
-        drawPanel (g, bottomPanel, spec.bottomTitle);
+        drawPanel (g, rightPanel, spec.bottomTitle);
         for (size_t c = 0; c < groups.size(); ++c)
         {
             const auto& ch = spec.choices[c];
@@ -242,11 +257,15 @@ public:
             {
                 g.setColour (ui::sub);
                 g.setFont (ui::font (11.5f, 2));
-                const int w = groups.size() > 1 ? area.getWidth() : 680;
-                g.drawFittedText (ch.text[sel], area.getX(), 498, w, 30, Justification::centredLeft, 2, 1.0f);
+                g.drawFittedText (ch.text[sel], area.getX(), area.getY() + 52, area.getWidth(), 30, Justification::centredLeft, 2, 1.0f);
             }
         }
         ui::caption (g, outCol.withHeight (14), spec.toggleTitle);
+        if (display) ui::caption (g, displayArea, spec.displayTitle);
+
+        ui::caption (g, metersArea.withHeight (14), "NIVEAUX");
+        ui::ledRow (g, { metersArea.getX(), metersArea.getY() + 22, metersArea.getWidth(), 16 }, meterA, "IN");
+        ui::ledRow (g, { metersArea.getX(), metersArea.getY() + 44, metersArea.getWidth(), 16 }, meterB, spec.meterShowsOut ? "OUT" : "AJOUT");
     }
 
     void timerCallback() override
@@ -266,7 +285,11 @@ public:
         if (tips && tooltipWindow == nullptr) tooltipWindow = std::make_unique<juce::TooltipWindow> (this, 600);
         else if (! tips && tooltipWindow != nullptr) tooltipWindow.reset();
 
-        if (selHash != lastSel) { lastSel = selHash; repaint (bottomPanel); }
+        auto follow = [] (float& v, float target) { v = target > v ? target : v + 0.35f * (target - v); };
+        follow (meterA, proc.meterInDb.load());
+        follow (meterB, spec.meterShowsOut ? proc.meterOutDb.load() : proc.meterAddDb.load());
+        if (selHash != lastSel) { lastSel = selHash; repaint (rightPanel); }
+        else repaint (metersArea);
     }
 
 private:
@@ -333,8 +356,9 @@ private:
     std::unique_ptr<juce::TooltipWindow> tooltipWindow;
     std::unique_ptr<juce::Component> display;
 
-    juce::Rectangle<int> knobsPanel, displayPanel, bottomPanel, outCol;
-    int lastSel = -1;
+    juce::Rectangle<int> knobsPanel, rightPanel, outCol, displayArea, metersArea;
+    int panelH = 326, lastSel = -1;
+    float meterA = -100.0f, meterB = -100.0f;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (DgView)
 };
@@ -348,10 +372,10 @@ public:
         const float scale = juce::jlimit (0.6f, 1.6f, proc.uiScale);
         addAndMakeVisible (view);
         setResizable (true, true);
-        setResizeLimits ((int) (DgView::baseW * 0.6f), (int) (DgView::baseH * 0.6f),
-                         (int) (DgView::baseW * 1.6f), (int) (DgView::baseH * 1.6f));
-        if (auto* c = getConstrainer()) c->setFixedAspectRatio ((double) DgView::baseW / DgView::baseH);
-        setSize ((int) std::round (DgView::baseW * scale), (int) std::round (DgView::baseH * scale));
+        setResizeLimits ((int) (DgView::baseW * 0.6f), (int) (view.baseH * 0.6f),
+                         (int) (DgView::baseW * 1.6f), (int) (view.baseH * 1.6f));
+        if (auto* c = getConstrainer()) c->setFixedAspectRatio ((double) DgView::baseW / view.baseH);
+        setSize ((int) std::round (DgView::baseW * scale), (int) std::round (view.baseH * scale));
         ready = true;
     }
 

@@ -16,12 +16,14 @@ struct UiSpec
 {
     struct Knob { juce::String id, title; };
     std::vector<Knob> knobs;                                     // le premier est le réglage principal
-    juce::String knobsTitle, displayTitle, bottomTitle;
+    juce::String knobsTitle, displayTitle, bottomTitle;          // displayTitle : légende de l'encart optionnel (display)
     struct Choice { juce::String id, title; juce::StringArray text; };   // text : description de chaque option
     std::vector<Choice> choices;
     juce::String toggleId = "listen", toggleTitle = "SORTIE", toggleText;
     std::map<juce::String, juce::String> tips;                   // id -> info-bulle
-    std::function<std::unique_ptr<juce::Component>()> display;   // contenu du grand afficheur
+    std::function<std::unique_ptr<juce::Component>()> display;   // encart optionnel compact (hauteur displayHeight)
+    int displayHeight = 0;
+    bool meterShowsOut = false;                                  // 2e indicateur : sortie (sinon : ce qui est ajouté)
 };
 
 // Base commune de toutes les interfaces style Smooth : paramètres, presets, A/B, Bypass, Tips, état

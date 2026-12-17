@@ -18,11 +18,11 @@ m.install("Low Bloom")
 m.h1("3. L'interface")
 m.p("L'interface reprend celle de Smooth. En haut : le menu <b>Presets</b>, le comparateur <b>A / B</b> (et A \u2192 B pour "
     "copier), <b>Bypass</b> sans clic et <b>Tips</b> pour les info-bulles. À gauche, le panneau <b>Réglages</b> réunit les "
-    "potards <b>Tune</b>, <b>Dureté</b>, <b>Mix</b> et <b>Sub</b> (double-clic : valeur par défaut). À droite, l'afficheur "
-    "<b>Analyse des graves</b> montre le spectre, la note dominante, la part de sub, le Tune conseillé et le niveau de ce qui "
-    "est ajouté. En bas, le panneau <b>Harmoniques</b> regroupe le <b>Caractère</b> et l'<b>Écoute</b>. La fenêtre se "
-    "redimensionne en gardant ses proportions.")
-m.image(os.path.join(os.path.dirname(os.path.abspath(__file__)), "lowbloom_interface.png"), 170, 84)
+    "potards <b>Tune</b>, <b>Dureté</b>, <b>Mix</b> et <b>Sub</b> (double-clic : valeur par défaut). À droite, le panneau "
+    "<b>Harmoniques</b> regroupe le <b>Caractère</b>, l'<b>Écoute</b>, l'<b>Analyse des graves</b> (note dominante, "
+    "Tune conseillé, part de sub) et deux rangées de LED (une tous les 3 dB) : le niveau d'entrée et celui de ce qui est "
+    "ajouté. La fenêtre se redimensionne en gardant ses proportions.")
+m.image(os.path.join(os.path.dirname(os.path.abspath(__file__)), "lowbloom_interface.png"), 858, 454)
 
 m.h1("4. Harmoniques")
 m.p("Depuis la version 1.3, les harmoniques sont générées sans recopier la note : la bande grave est normalisée par son "
@@ -53,7 +53,7 @@ m.p("Il est indépendant de Mix et reste discret : à 100 %, il se situe environ
 
 m.h1("6. L'analyseur")
 m.p("Cliquez sur <b>Analyser</b>, lancez la lecture du morceau ou d'un passage typique et attendez quelques secondes. Le "
-    "panneau affiche le spectre des graves, la <b>note dominante</b>, la <b>part de sub</b> et un <b>Tune conseillé</b>. "
+    "panneau affiche la <b>note dominante</b>, la <b>part de sub</b> et un <b>Tune conseillé</b>. "
     "Cliquez sur <b>Appliquer à Tune</b> pour l'utiliser.")
 m.p("La note dominante est la plus présente dans les graves sur la durée analysée. Le Tune conseillé vaut 1,5 fois cette "
     "note, pour l'inclure entièrement. Les notes sont en notation anglo-saxonne (A1 = 55 Hz).")
