@@ -31,13 +31,13 @@ int main (int argc, char** argv)
         }
     };
     std::unique_ptr<juce::AudioProcessorEditor> ed (p->createEditor());
-    auto& v = static_cast<DgEditor*> (ed.get())->view;
+    auto& v = *ed->getChildComponent (0);
     std::vector<juce::Button*> an; findButtons (v, "Analyser", an);
     for (auto* b : an) b->setToggleState (true, juce::sendNotification);
     for (int k = 0; k < 500; ++k)
     {
         fill(); p->processBlock (buf, midi);
-        if (k % 8 == 0) { v.timerCallback(); juce::MessageManager::getInstance()->runDispatchLoopUntil (3); }
+        if (k % 8 == 0) juce::MessageManager::getInstance()->runDispatchLoopUntil (5);
     }
     juce::Image img (juce::Image::ARGB, v.getWidth(), v.getHeight(), true);
     { juce::Graphics g (img); v.paintEntireComponent (g, true); }

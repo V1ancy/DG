@@ -45,13 +45,13 @@ jobs:
           fi
 
       - name: Build
-        run: cmake --build build --config Release --target Phoenix_VST3 AuraExciter_VST3 LowBloom_VST3 --parallel
+        run: cmake --build build --config Release --target Phoenix_VST3 PhoenixII_VST3 AuraExciter_VST3 LowBloom_VST3 --parallel
 
       - name: Package (un zip par plugin)
         shell: bash
         run: |
           mkdir -p dist
-          for P in Phoenix AuraExciter LowBloom; do
+          for P in Phoenix PhoenixII AuraExciter LowBloom; do
             SRC=$(find build/${P}_artefacts -type d -name "*.vst3" -path "*VST3*" | head -1)
             mkdir -p "pkg/$P"
             cp -R "$SRC" "pkg/$P/"
@@ -67,6 +67,11 @@ jobs:
         with:
           name: Phoenix-${{ matrix.name }}
           path: dist/Phoenix-${{ matrix.name }}.zip
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PhoenixII-${{ matrix.name }}
+          path: dist/PhoenixII-${{ matrix.name }}.zip
 
       - uses: actions/upload-artifact@v4
         with:

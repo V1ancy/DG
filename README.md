@@ -1,4 +1,4 @@
-# Dietcoke audio : Phoenix, Aura Exciter, Low Bloom (VST3)
+# Dietcoke audio : Phoenix, Phoenix II, Aura Exciter, Low Bloom (VST3)
 
 Port C++/JUCE de `JClones_Phoenix.jsfx` (JClones, MIT — https://github.com/JClones/JSFXClones).
 
@@ -14,8 +14,14 @@ Prérequis : CMake ≥ 3.22, compilateur C++17 (Xcode / VS 2022 / GCC), accès r
 Input Trim (±10 dB), Process (0–100 %), Output Trim (±6 dB), Brightness (Opal/Gold/Sapphire),
 Type (Luminescent/Iridescent/Radiant/Luster/Dark Essence), Auto Gain.
 
+## Phoenix II (1.5)
+Plugin distinct (code `Phn2`), dans `Source/PhoenixII`. Moteur fidèle au JSFX JClones_Phoenix 1.1.3, interface d'origine
+en rendu lisse, et ACM : petits écarts opposés entre gauche et droite dans la saturation, filtrés sous 150 Hz.
+Le premier Phoenix est conservé tel quel pour les projets existants : il oublie le facteur `a3` du type sur la quantité
+ajoutée, donc il dose le traitement plus fort que le JSFX (sauf en Luster).
+
 ## Licence
-Code DSP dérivé du JSFX original (MIT, © JClones) : conserver la mention de copyright.
+Code DSP dérivé du JSFX original (MIT, © JClones) : conserver la mention de copyright (`LICENSES/JClones-MIT.txt`).
 
 ## Build automatique (Windows / macOS / Linux)
 Pousse le dossier sur un dépôt GitHub : l'onglet Actions compile le plugin

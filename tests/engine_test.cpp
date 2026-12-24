@@ -2,6 +2,7 @@
 // c++ -O2 -std=c++17 tests/engine_test.cpp -o engine_test && ./engine_test
 #include "../Source/Dsp/LowDsp.h"
 #include "../Source/Dsp/AuraDsp.h"
+#include "../Source/PhoenixII/Phoenix2Dsp.h"
 #include <cstdio>
 #include <vector>
 #include <functional>
@@ -79,6 +80,50 @@ int main()
         check (db (amp (y, 6000.0) / 0.2) < -35.0, s, db (amp (y, 6000.0) / 0.2));
         if (mode == 0) check (db (amp (y, 18000.0) / 0.2) < -60.0, "Aura Doux : pas d'harmonique 3 (dB)", db (amp (y, 18000.0) / 0.2));
         else check (db (amp (y, 18000.0) / 0.2) > -25.0, "Aura Presence : touche d'harmonique 3 (dB)", db (amp (y, 18000.0) / 0.2));
+    }
+
+    // ---- Phoenix II ACM : transparent à 0 % et sans Process, sub centré, image droite, somme mono intacte
+    {
+        double diff0 = 0, diffP = 0, side50 = -200, side1k = 200, lean = 0, mono = 0;
+        for (int type = 0; type < 5; ++type) for (int br = 0; br < 3; ++br) for (double sr : { 44100.0, 48000.0, 96000.0 })
+        {
+            Phoenix2Stereo a, z; Phoenix2Channel o; a.prepare (sr); z.prepare (sr); o.setSampleRate (sr); o.reset();
+            a.set (br, type, 0.7, true, 0.0); z.set (br, type, 0.0, false, 1.0);
+            o.setMode (br, type); o.setProcessing (0.7); o.useAutoGain = true;
+            unsigned s = 1;
+            for (int n = 0; n < 8000; ++n)
+            {
+                s = s * 1664525u + 1013904223u; const double x = s / 4294967296.0 - 0.5;
+                const double y = o.process (x);
+                for (int c = 0; c < 2; ++c) { diff0 = std::max (diff0, std::abs (a.process (c, x) - y)); diffP = std::max (diffP, std::abs (z.process (c, x) - x)); }
+            }
+            if (br != 1) continue;
+            for (double f : { 50.0, 1000.0, 4000.0, 10000.0 })
+            {
+                Phoenix2Stereo e, r; e.prepare (sr); r.prepare (sr);
+                e.set (br, type, 0.5, false, 1.0); r.set (br, type, 0.5, false, 0.0);
+                double L = 0, R = 0, S = 0, M = 0, M0 = 0;
+                for (int n = 0; n < (int) sr; ++n)
+                {
+                    const double x = 0.5 * std::sin (tw * f * n / sr);
+                    const double l = e.process (0, x), rr = e.process (1, x), q = r.process (0, x);
+                    if (n < (int) sr / 2) continue;
+                    L += l * l; R += rr * rr; S += (l - rr) * (l - rr) / 4; M += (l + rr) * (l + rr) / 4; M0 += q * q;
+                }
+                const double sm = 10 * std::log10 (S / M + 1e-20);
+                if (f < 100) side50 = std::max (side50, sm);
+                if (f == 1000.0) side1k = std::min (side1k, sm);
+                lean = std::max (lean, std::abs (10 * std::log10 (L / R)));
+                mono = std::max (mono, std::abs (10 * std::log10 (M / M0)));
+            }
+        }
+        check (diff0 == 0.0, "Phoenix II ACM 0 % : identique a l'original (ecart max)", diff0);
+        check (diffP < 1e-12, "Phoenix II Process 0 % : ACM sans effet (ecart max)", diffP);
+        check (side50 < -45.0, "Phoenix II ACM 100 % : Side a 50 Hz (dB / Mid)", side50);
+        check (side1k > -50.0, "Phoenix II ACM 100 % : Side present a 1 kHz (dB / Mid)", side1k);
+        check (lean < 0.6, "Phoenix II ACM 100 % : ecart gauche/droite max (dB)", lean);
+        check (mono < 0.1, "Phoenix II ACM 100 % : variation de la somme mono (dB)", mono);
+        std::printf ("     lean %.3f dB, mono %.3f dB\n", lean, mono);
     }
 
     std::printf (failures == 0 ? "\nTous les tests passent.\n" : "\n%d echec(s).\n", failures);
