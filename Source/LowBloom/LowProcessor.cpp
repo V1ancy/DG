@@ -1,4 +1,5 @@
-#include "../Common/DgView.h"
+#define WASH_THEME juce::Colour (0xffaab8f7), juce::Colour (0xff543ad6).withAlpha (0.42f), juce::Colour (0xff1c1c4d), juce::Colour (0xff2b2791)
+#include "../Common/WashView.h"
 #include "../Dsp/LowDsp.h"
 #include "../Dsp/BassAnalyzer.h"
 
@@ -51,15 +52,13 @@ namespace
     UiSpec makeUi (EffectProcessor& proc)
     {
         UiSpec u;
-        u.knobsTitle = T ("RÉGLAGES");
-        u.displayTitle = "ANALYSE DES GRAVES";
-        u.bottomTitle = "HARMONIQUES";
-        u.knobs = { { "tune", "TUNE" }, { "hardness", T ("DURETÉ") }, { "mix", "MIX" }, { "sub", "SUB" } };
-        u.choices = { { "mode", T ("CARACTÈRE"), {
+        u.knobs = { { "tune", "tune" }, { "hardness", T ("dureté") }, { "mix", "mix" }, { "sub", "sub" } };
+        u.choices = { { "mode", T ("caractère"), {
             T ("Serré : harmoniques impaires (x3, x5). Graves plus denses et plus mordants, sans toucher à la note."),
             T ("Mixte : harmoniques paires et impaires (x2 à x5). Le réglage polyvalent."),
             T ("Octave : harmoniques paires (x2, x4, x6), dont l'octave au-dessus. Du poids sur petites enceintes sans charger le sub.") } } };
-        u.toggleText = T ("Écoute (seulement ce qui est ajouté)");
+        u.toggleTitle = T ("écoute");
+        u.toggleText = T ("seulement l'ajout");
         u.tips = {
             { "tune", T ("Tune : les graves sous cette fréquence servent de source aux harmoniques (30 à 200 Hz). "
                          "Les harmoniques sont ajoutées au-dessus de Tune, la note elle-même n'est jamais modifiée. "
@@ -72,7 +71,6 @@ namespace
                         "à 100 %, environ 7 dB sous la note. Règle Tune au-dessus de la note grave.") },
             { "listen", T ("Écoute : n'entend que ce que le plugin ajoute (harmoniques et sub). À désactiver ensuite, sinon le signal d'origine est coupé.") } };
         u.display = [&proc] { return makeAnalyzer (proc); };
-        u.displayHeight = 70;
         return u;
     }
 }
@@ -84,6 +82,12 @@ public:
     {
         uiSpec = makeUi (*this);
         fifoData.resize ((size_t) fifo.getTotalSize());
+    }
+
+    AudioProcessorEditor* createEditor() override
+    {
+        return new WashEditor (*this, { 800, 470, "low bloom", { { 140, 262, 60 }, { 292, 174, 26 }, { 345, 318, 34 }, { 398, 174, 26 } },
+                                        { 470, 62, 306, 314 } });
     }
 
     // --- Analyseur (thread de l'interface uniquement, sauf le drapeau et la FIFO) ---
@@ -152,7 +156,7 @@ private:
 };
 
 // ============================================================================
-// Encart d'analyse : note dominante, part de sub, Tune conseillé
+// Encart de droite : niveaux et analyse des graves : note dominante, part de sub, Tune conseillé
 namespace
 {
     class LowAnalyzerDisplay : public Component, private Timer
@@ -161,8 +165,7 @@ namespace
         explicit LowAnalyzerDisplay (LowProcessor& p) : proc (p)
         {
             analyseButton.setClickingTogglesState (true);
-            analyseButton.setColour (TextButton::buttonOnColourId, ui::soloOn);
-            analyseButton.setColour (TextButton::textColourOnId, ui::ink);
+            analyseButton.setColour (TextButton::buttonOnColourId, ui::deep);
             analyseButton.setToggleState (proc.analysing.load(), dontSendNotification);
             analyseButton.setTooltip (T ("Démarre ou arrête l'écoute du signal entrant. Lance la lecture du morceau pendant l'analyse."));
             analyseButton.onClick = [this]
@@ -179,58 +182,67 @@ namespace
                 if (r.valid) proc.setParam ("tune", (float) BassAnalyzer::suggestedTune (r.freq));
             };
             for (auto* b : { &analyseButton, &resetButton, &applyButton }) addAndMakeVisible (b);
-            startTimerHz (15);
+            startTimerHz (30);
         }
 
         ~LowAnalyzerDisplay() override { stopTimer(); }
 
         void resized() override
         {
-            int x = 0;
-            auto place = [&] (Button& b, int w) { b.setBounds (x, 0, w, 26); x += w + 6; };
-            place (analyseButton, 86);
-            place (resetButton, 72);
-            place (applyButton, 132);
+            ui::placeSegment ({ &analyseButton }, 16, 206);
+            ui::placeSegment ({ &resetButton }, analyseButton.getRight() + 6, 206);
+            ui::placeSegment ({ &applyButton }, resetButton.getRight() + 6, 206);
         }
 
-        // Encart minimal : boutons, état, puis une ligne de résultats (note, Tune conseillé, part de sub)
+        // Disque : le cœur bat avec les graves, les halos grandissent avec ce que le plugin ajoute. À droite, l'analyse.
         void paint (Graphics& g) override
         {
+            ui::drawPanel (g, getLocalBounds());
+            const Point<float> c (91, 97);
+            const float in = jlimit (0.0f, 1.0f, (levelIn + 48.0f) / 48.0f), add = jlimit (0.0f, 1.0f, (levelAdd + 48.0f) / 48.0f);
+            auto disc = [&] (float d, float alpha)
+            {
+                g.setColour (ui::deep.withAlpha (alpha));
+                g.fillEllipse (Rectangle<float> (d, d).withCentre (c));
+            };
+            const float core = 24.0f + 34.0f * in;
+            if (add > 0.01f) { disc (core + 94.0f * add, 0.14f); disc (core + 48.0f * add, 0.30f); }
+            disc (core, 1.0f);
+
             const auto res = proc.analyzer.result();
             const bool has = proc.analyzer.numFrames() > 0, on = proc.analysing.load();
-            String status = on ? T ("Écoute en cours") : (has ? T ("Analyse en pause") : T ("Clique sur Analyser et lance la lecture"));
-            if (on && has && ! res.valid && res.levelDb < -75.0) status = T ("Pas assez de graves");
-            g.setColour (on ? ui::amber.darker (0.35f) : ui::sub);
-            g.setFont (ui::font (11.0f, 2));
-            g.drawText (status, 308, 0, getWidth() - 308, 26, Justification::centredLeft);
-
-            const String dash = T ("\xe2\x80\x94");
-            struct R { String label, value; };
-            const R rd[3] = { { "NOTE", res.valid ? String (BassAnalyzer::noteName (res.freq)) + "  " + ui::num ((float) res.freq, 1) + " Hz" : dash },
-                              { T ("TUNE CONSEILLÉ"), res.valid ? ui::num ((float) BassAnalyzer::suggestedTune (res.freq), 0) + " Hz" : dash },
-                              { "SUB (< 60 Hz)", res.valid ? ui::num ((float) (100.0 * res.subShare), 0) + " %" : dash } };
-            const int cw = getWidth() / 3;
-            for (int i = 0; i < 3; ++i)
+            const String dash = T ("–");
+            auto entry = [&] (const String& label, const String& value, float y, Colour col)
             {
-                g.setColour (ui::sub);
-                g.setFont (ui::font (9.5f, 3, 0.12f));
-                g.drawText (rd[i].label, i * cw, 36, cw, 12, Justification::centredLeft);
-                g.setColour (i == 1 && res.valid ? ui::amber.darker (0.35f) : ui::ink);
-                g.setFont (ui::font (14.0f, 2));
-                g.drawText (rd[i].value, i * cw, 50, cw, 20, Justification::centredLeft);
-            }
-            applyButton.setEnabled (res.valid);
+                ui::text (g, label, { 178, y, 122, 17 }, 13.0f);
+                ui::text (g, value, { 178, y + 17, 122, 27 }, 21.0f, 2, Justification::centredLeft, col);
+            };
+            entry (res.valid ? "note, " + ui::num ((float) res.freq, 1) + " Hz" : String ("note"), res.valid ? String (BassAnalyzer::noteName (res.freq)) : dash, 14, ui::ink);
+            entry (T ("tune conseillé"), res.valid ? ui::num ((float) BassAnalyzer::suggestedTune (res.freq), 0) + " Hz" : dash, 68, ui::deep);
+            entry ("sub < 60 Hz", res.valid ? ui::num ((float) (100.0 * res.subShare), 0) + " %" : dash, 122, ui::ink);
+
+            const String status = on ? (has && ! res.valid && res.levelDb < -75.0 ? T ("pas assez de graves") : T ("analyse en cours"))
+                                     : (has ? T ("analyse en pause") : T ("clique sur analyser et lance la lecture"));
+            ui::text (g, status, { 20, 181, 280, 18 }, 13.0f);
+
+            ui::levelBar (g, { 18, 246, 270, 20 }, "in", levelIn);
+            ui::levelBar (g, { 18, 272, 270, 20 }, "ajout", levelAdd);
         }
 
     private:
         void timerCallback() override
         {
             if (proc.analysing.load()) proc.pumpAnalyzer();
+            applyButton.setEnabled (proc.analyzer.result().valid);
+            auto follow = [] (float& v, float target) { v = target > v ? target : v + 0.35f * (target - v); };
+            follow (levelIn, proc.meterInDb.load());
+            follow (levelAdd, proc.meterAddDb.load());
             repaint();
         }
 
         LowProcessor& proc;
-        TextButton analyseButton { "Analyser" }, resetButton { "Effacer" }, applyButton { T ("Appliquer à Tune") };
+        TextButton analyseButton { "analyser" }, resetButton { "effacer" }, applyButton { "appliquer" };
+        float levelIn = -100.0f, levelAdd = -100.0f;
     };
 
     std::unique_ptr<Component> makeAnalyzer (EffectProcessor& p)

@@ -1,11 +1,13 @@
 // Capture de l'interface en PNG après passage d'un signal de test (pas de fenêtre nécessaire)
-#include "../Source/Common/DgView.h"
+#include <juce_audio_utils/juce_audio_utils.h>
+#include "../Source/Common/EffectProcessor.h"   // sans façade : chaque plugin apporte la sienne
+juce::AudioProcessor* JUCE_CALLTYPE createPluginFilter();
 
 static void findButtons (juce::Component& c, const juce::String& text, std::vector<juce::Button*>& out)
 {
     for (auto* ch : c.getChildren())
     {
-        if (auto* b = dynamic_cast<juce::Button*> (ch)) if (b->getButtonText() == text) out.push_back (b);
+        if (auto* b = dynamic_cast<juce::Button*> (ch)) if (b->getButtonText().equalsIgnoreCase (text)) out.push_back (b);
         findButtons (*ch, text, out);
     }
 }
@@ -39,8 +41,8 @@ int main (int argc, char** argv)
         fill(); p->processBlock (buf, midi);
         if (k % 8 == 0) juce::MessageManager::getInstance()->runDispatchLoopUntil (5);
     }
-    juce::Image img (juce::Image::ARGB, v.getWidth(), v.getHeight(), true);
-    { juce::Graphics g (img); v.paintEntireComponent (g, true); }
+    juce::Image img (juce::Image::ARGB, v.getWidth() * 2, v.getHeight() * 2, true);
+    { juce::Graphics g (img); g.addTransform (juce::AffineTransform::scale (2.0f)); v.paintEntireComponent (g, true); }
     juce::File out (argc > 1 ? argv[1] : "/tmp/ui.png"); out.deleteFile();
     juce::FileOutputStream os (out); juce::PNGImageFormat().writeImageToStream (img, os);
     std::printf ("%s latency %d in %.1f add %.1f\n", p->getName().toRawUTF8(), p->getLatencySamples(), ep.meterInDb.load(), ep.meterAddDb.load() > -99.0f ? ep.meterAddDb.load() : ep.meterOutDb.load());

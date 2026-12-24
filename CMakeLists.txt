@@ -15,7 +15,10 @@ juce_add_binary_data(DgFonts SOURCES
     Resources/fonts/Inter-Light.otf
     Resources/fonts/Inter-Regular.otf
     Resources/fonts/Inter-Medium.otf
-    Resources/fonts/Inter-SemiBold.otf)
+    Resources/fonts/Inter-SemiBold.otf
+    Resources/fonts/Outfit-Regular.ttf
+    Resources/fonts/Outfit-Medium.ttf
+    Resources/fonts/Outfit-SemiBold.ttf)
 
 # Le code fabricant Dvnc est conservé : le changer ferait disparaître les plugins des sessions existantes.
 function(add_dviance_plugin TARGET PRODUCT CODE)

@@ -44,7 +44,9 @@ Luster (violet, discret), Dark Essence (bordeaux, sombre). Le bouton « Guide »
 l'aide-mémoire : caractère mesuré de chaque mode et suggestions d'usage.
 
 ## Interface (1.3)
-Phoenix, Aura Exciter et Low Bloom partagent une interface dans le style de Smooth (`Source/Common/DgView.h`, `Look.h`, police Inter SIL OFL) :
+Aura Exciter et Low Bloom ont leur propre interface colorée (`Source/Common/WashView.h`, `Wash.h`, police Outfit SIL OFL).
+
+Phoenix garde l'interface commune d'origine (`Source/Common/DgView.h`, `Look.h`, police Inter SIL OFL) :
 Presets, comparateur A/B, Bypass sans clic, Tips, potards anthracite, fenêtre redimensionnable.
 Affichage minimal (1.4) : deux rangées de LED de niveau, une tous les 3 dB (entrée et sortie pour Phoenix,
 entrée et ajout pour Aura Exciter et Low Bloom) ; Low Bloom garde son analyse des graves en une ligne. Les identifiants de paramètres de Phoenix sont inchangés.
