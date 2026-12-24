@@ -69,6 +69,12 @@ struct LowDsp
         for (auto x : w) n += x * x;
         n = std::sqrt (n);
         for (auto& x : w) x /= n;   // même niveau global quel que soit le caractère
+
+        // Signe des harmoniques : choisi pour monter le moins possible les crêtes, en moyenne sur les
+        // notes de 30 à 80 Hz et sur de la musique (toutes positives, elles s'empilent sur le sommet
+        // de l'onde). Le contenu harmonique et son niveau ne changent pas. Serré : aucun gain, inchangé.
+        if (p.mode == Octave) { w[4] = -w[4]; w[6] = -w[6]; }
+        if (p.mode == Mixte)  { w[3] = -w[3]; w[4] = -w[4]; w[5] = -w[5]; }
     }
 
     // Harmoniques (mono) de la bande grave, sans la fondamentale

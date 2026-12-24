@@ -1,7 +1,7 @@
 import os, sys
 from manlib import Manual
 
-m = Manual("Low Bloom", "1.3.0",
+m = Manual("Low Bloom", "1.6.0",
            "Renfort de graves par harmoniques et sous-harmonique, avec analyseur de note.",
            "VST3 (Windows, macOS).", accent="#4f68b0", header="#e3e8f5")
 
@@ -28,6 +28,8 @@ m.h1("4. Harmoniques")
 m.p("Depuis la version 1.3, les harmoniques sont générées sans recopier la note : la bande grave est normalisée par son "
     "enveloppe puis passée dans des polynômes de Tchebychev, qui produisent chacun exactement une harmonique. La note "
     "d'origine n'est jamais modifiée : pas de creux ni de bosse autour de Tune, le sub et la 808 restent nets.")
+m.p("Depuis la version 1.6, le signe des harmoniques est choisi pour monter moins les crêtes en Mixte et en Octave. Ajouter des "
+    "harmoniques monte toujours un peu les crêtes : gardez une marge avant le limiteur.")
 m.p("<b>Tune</b> (30 à 200 Hz, 80 Hz par défaut) : les graves sous cette fréquence servent de source. Les harmoniques sont "
     "ajoutées entre Tune et 5 fois Tune.")
 m.p("<b>Dureté</b> (0 à 100 %, 40 % par défaut) règle la part des harmoniques de rang élevé. Bas, l'ajout est rond et "
@@ -95,5 +97,5 @@ m.table([
     ["Bypass, Tips", "Off / On", "Off, On"],
 ], [50, 80, 40])
 m.space(16)
-m.sm("Low Bloom 1.3.0 — Dietcoke audio. Sub d'après le principe de BassKit d'Airwindows (licence MIT). Police Inter (SIL OFL). Construit avec JUCE.")
+m.sm("Low Bloom 1.6.0 — Dietcoke audio. Sub d'après le principe de BassKit d'Airwindows (licence MIT). Police Inter (SIL OFL). Construit avec JUCE.")
 m.build(sys.argv[1])

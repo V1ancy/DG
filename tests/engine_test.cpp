@@ -62,6 +62,23 @@ int main()
     { auto y = low (LowDsp::Mixte);
       check (db (amp (y, 2 * note) / A) > -6.0 && db (amp (y, 3 * note) / A) > -8.0, "Mixte : harmoniques 2 et 3 (dB / note, h2)", db (amp (y, 2 * note) / A)); }
 
+    // ---- Low Bloom : hausse de crête en régime établi, moyenne sur 11 notes de 30 à 80 Hz (Mix 30 %, Tune 80 Hz)
+    for (int mode = 0; mode < 3; ++mode)
+    {
+        double mean = 0, worst = 0;
+        for (double f = 30.0; f <= 80.0; f += 5.0)
+        {
+            LowDsp d; LowDsp::Params p; p.mode = mode; p.mix = 0.3; d.p = p; d.prepare (fs);
+            auto y = run (1.5, [&] (double t) { const double x = A * std::sin (tw * f * t); return x + d.added (x, x); });
+            double pk = 0; for (size_t i = y.size() / 2; i < y.size(); ++i) pk = std::max (pk, std::abs (y[i]));
+            mean += db (pk / A) / 11.0; worst = std::max (worst, db (pk / A));
+        }
+        char s[96]; std::snprintf (s, sizeof s, "Low Bloom caractere %d : hausse de crete moyenne (dB)", mode);
+        check (mean < 1.6, s, mean);
+        std::snprintf (s, sizeof s, "Low Bloom caractere %d : hausse de crete maximale (dB)", mode);
+        check (worst < 2.6, s, worst);
+    }
+
     // ---- Low Bloom : Sub à 100 % ~7 dB sous la note
     { LowDsp d; LowDsp::Params p; p.tune = 1.5 * note; p.sub = 1.0; p.mix = 0.0; d.p = p; d.prepare (fs);
       auto y = run (3.0, [&] (double t) { const double x = A * std::sin (tw * note * t); return d.added (x, x); });
