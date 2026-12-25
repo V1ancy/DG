@@ -174,13 +174,18 @@ public:
     {
         baseRate.store (sr);
         os.initProcessing ((size_t) maxBlock);
+        dry.setSize (2, maxBlock);
         os.reset();
         setLatencySamples (juce::roundToInt (os.getLatencyInSamples()));
+        dryDelay = juce::roundToInt (os.getLatencyInSamples());
+        for (auto& d : dryLine) d.assign ((size_t) juce::jmax (1, dryDelay), 0.0f);
+        dryPos = 0;
         const double osRate = sr * 2.0;
         rampCoef = 1.0 - std::exp (-1.0 / (0.010 * osRate));           // fondus de ~10 ms
         meterRel = std::exp (-1.0 / (0.300 * osRate));
         wetGain = bypassOn() ? 0.0 : 1.0;
         listenGain = listenOn() ? 1.0 : 0.0;
+        dryGain = 1.0 - listenGain * wetGain;
         pkIn = pkAdd = 0.0;
         prepareDsp (osRate);
     }
@@ -198,6 +203,9 @@ public:
 
         juce::dsp::AudioBlock<float> block (buf);
         auto up = os.processSamplesUp (block);
+
+        // le signal direct ne passe par aucun filtre : il est seulement retardé, à l'échantillon près
+        dry.makeCopyOf (buf, true);
         const auto n = up.getNumSamples();
         const bool stereo = up.getNumChannels() >= 2;
         float* l = up.getChannelPointer (0);
@@ -211,15 +219,32 @@ public:
 
             wetGain    += (wetTarget - wetGain) * rampCoef;
             listenGain += (listenTarget - listenGain) * rampCoef;
-            const double dry = 1.0 - listenGain * wetGain;
-
-            l[i] = (float) (xl * dry + wetGain * al);
-            if (stereo) r[i] = (float) (xr * dry + wetGain * ar);
+            l[i] = (float) (wetGain * al);
+            if (stereo) r[i] = (float) (wetGain * ar);
 
             pkIn  = std::max (std::max (std::abs (xl), std::abs (xr)), pkIn * meterRel);
             pkAdd = std::max (std::max (std::abs (al), std::abs (ar)) * wetGain, pkAdd * meterRel);
         }
         os.processSamplesDown (block);
+
+        const double dryStart = dryGain, dryEnd = 1.0 - listenGain * wetGain;
+        const int ns = buf.getNumSamples(), nc = juce::jmin (2, buf.getNumChannels());
+        const int at = dryPos;
+        for (int c = 0; c < nc; ++c)
+        {
+            float* o = buf.getWritePointer (c);
+            const float* d = dry.getReadPointer (c);
+            auto& line = dryLine[c];
+            int p = at;
+            for (int i = 0; i < ns; ++i)
+            {
+                float x = d[i];
+                if (dryDelay > 0) { std::swap (x, line[(size_t) p]); if (++p >= dryDelay) p = 0; }
+                o[i] += (float) (x * (dryStart + (dryEnd - dryStart) * (i + 1) / ns));
+            }
+            dryPos = p;
+        }
+        dryGain = dryEnd;
 
         auto toDb = [] (double v) { return (float) juce::jmax (-100.0, 20.0 * std::log10 (v + 1.0e-9)); };
         meterInDb.store (toDb (pkIn));
@@ -239,6 +264,10 @@ private:
     juce::String subtitle;
     std::atomic<double> baseRate { 44100.0 };
     double rampCoef = 0.001, meterRel = 0.999, wetGain = 1.0, listenGain = 0.0, pkIn = 0.0, pkAdd = 0.0;
+    std::vector<float> dryLine[2];
+    juce::AudioBuffer<float> dry;
+    int dryDelay = 0, dryPos = 0;
+    double dryGain = 1.0;
     juce::dsp::Oversampling<float> os { 2, 1, juce::dsp::Oversampling<float>::filterHalfBandFIREquiripple, true, false };
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (EffectProcessor)

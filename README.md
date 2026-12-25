@@ -2,6 +2,10 @@
 
 Port C++/JUCE de `JClones_Phoenix.jsfx` (JClones, MIT — https://github.com/JClones/JSFXClones).
 
+## Télécharger
+
+Dernière version vérifiée (liens fixes) : [PhoenixII Windows](https://github.com/V1ancy/DG/releases/latest/download/PhoenixII-Windows.zip), [PhoenixII Mac](https://github.com/V1ancy/DG/releases/latest/download/PhoenixII-Mac.zip), [manuel](https://github.com/V1ancy/DG/releases/latest/download/PhoenixII_Manuel.pdf), [AuraExciter Windows](https://github.com/V1ancy/DG/releases/latest/download/AuraExciter-Windows.zip), [AuraExciter Mac](https://github.com/V1ancy/DG/releases/latest/download/AuraExciter-Mac.zip), [manuel](https://github.com/V1ancy/DG/releases/latest/download/AuraExciter_Manuel.pdf), [LowBloom Windows](https://github.com/V1ancy/DG/releases/latest/download/LowBloom-Windows.zip), [LowBloom Mac](https://github.com/V1ancy/DG/releases/latest/download/LowBloom-Mac.zip), [manuel](https://github.com/V1ancy/DG/releases/latest/download/LowBloom_Manuel.pdf), [Phoenix Windows](https://github.com/V1ancy/DG/releases/latest/download/Phoenix-Windows.zip), [Phoenix Mac](https://github.com/V1ancy/DG/releases/latest/download/Phoenix-Mac.zip), [manuel](https://github.com/V1ancy/DG/releases/latest/download/Phoenix_Manuel.pdf).
+
 ## Build local
 ```
 cmake -B build -DCMAKE_BUILD_TYPE=Release
@@ -55,8 +59,8 @@ entrée et ajout pour Aura Exciter et Low Bloom) ; Low Bloom garde son analyse d
 Les deux plugins partagent les mêmes noms : Tune, Caractère, Mix, Écoute. Chaque moteur ne calcule que
 « ce qui est ajouté » ; le signal sec reste intact (`Source/Common/EffectProcessor.h` fait le mélange).
 
-Aura Exciter : harmonique 2 propre (principe de Sweeten d'Airwindows, MIT), normalisée par le niveau de la
-bande. Caractères Doux, Présence (+ harmonique 3), Classique (ancien traitement). Le potard Harmonics, qui
+Aura Exciter : harmonique 2 (principe de Sweeten d'Airwindows, MIT), calculée séparément par bandes d'un sixième d'octave et
+normalisée par le niveau de chaque bande (1.7) : pas de sommes ni de différences entre les notes d'un accord. Caractères Doux, Présence (+ harmonique 3), Classique (ancien traitement). Le potard Harmonics, qui
 faisait double emploi avec Mix, est retiré : Mix est le seul dosage.
 
 Low Bloom : harmoniques sans fondamentale (bande grave mono normalisée par son enveloppe, polynômes de

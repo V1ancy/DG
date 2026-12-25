@@ -1,9 +1,13 @@
 // Exciter d'aigus.
 //
-// Modes « Doux » et « Présence » (v2) : bande haute isolée -> harmonique 2 propre
-// (élévation au carré, principe de Sweeten d'Airwindows) normalisée par le niveau
-// RMS lent de la bande -> filtrage après coup qui retire les produits graves
-// (différences entre fréquences) -> mélange. « Présence » ajoute un peu d'harmonique 3.
+// Modes « Doux » et « Présence » (v3) : bande haute isolée -> bandes étroites (1/6 d'octave) en
+// signal analytique (complexe) -> élévation au carré bande par bande. Le carré d'un signal
+// analytique ne contient que le double de chaque fréquence, jamais les différences, et des bandes
+// étroites empêchent deux sons différents de se mélanger : ce qui est ajouté est fait de vraies
+// harmoniques, même sur un accord ou un mix entier. (La v2 élevait toute la bande au carré d'un
+// coup : sur un mix, 90 % de l'ajout était des mélanges de fréquences, entendus comme du bruit.)
+// Chaque harmonique suit le niveau de sa bande ; sous -80 dBFS environ, le souffle n'est pas excité.
+// « Présence » ajoute un peu d'harmonique 3 (le cube).
 //
 // Mode « Classique » (v1) : saturation dynamique dissymétrique + déphaseurs,
 // conservé pour comparaison.
@@ -21,15 +25,19 @@ struct AuraDsp
         double color = 0.35;      // dissymétrie, mode Classique uniquement
     };
 
+    static constexpr int maxBands = 24;
+    static constexpr double topHz = 11500.0;   // au-delà, l'harmonique 2 sort de l'audible
+
+    struct Band { double r1 = 0, i1 = 0, r2 = 0, i2 = 0, e = 0; };   // deux résonateurs complexes, puissance suivie
+    struct Coef { double re = 0, im = 0, g = 0, h3 = 0; };
+
     struct Channel
     {
         Butter4 hpIn, hpOut;
-        Biquad lpCubic;           // limite la bande avant l'harmonique 3 (anti-repliement)
+        Band bands[maxBands];
         AllPass1 ap1, ap2;        // Classique
         double env = 0.0;         // Classique : enveloppe crête rapide
-        double ms = 0.0;          // v2 : moyenne lente de hf² (puissance)
-        double pk = 0.0;          // v2 : crête instantanée maintenue (protège des attaques après un silence)
-        void reset() { hpIn.reset(); hpOut.reset(); lpCubic.reset(); ap1.reset(); ap2.reset(); env = 0.0; ms = 0.0; pk = 0.0; }
+        void reset() { hpIn.reset(); hpOut.reset(); ap1.reset(); ap2.reset(); env = 0.0; for (auto& b : bands) b = Band(); }
     };
 
     double fs = 88200.0, atk = 0.0, rel = 0.0, msCoef = 0.0;
@@ -41,7 +49,8 @@ struct AuraDsp
         fs     = rate;
         atk    = std::exp (-1.0 / (0.0005 * fs));
         rel    = std::exp (-1.0 / (0.040  * fs));
-        msCoef = 1.0 - std::exp (-1.0 / (0.015 * fs));   // ~15 ms : suit la dynamique sans moduler le son
+        msCoef = 1.0 - std::exp (-1.0 / (0.008 * fs));   // ~8 ms : suit la dynamique sans moduler le son
+        designed = -1.0;
         for (auto& c : ch) c.reset();
         update (p);
     }
@@ -53,10 +62,10 @@ struct AuraDsp
         {
             c.hpIn.setHighpass  (fs, p.tune);
             c.hpOut.setHighpass (fs, p.tune);
-            c.lpCubic.setLowpass (fs, std::min (14000.0, fs * 0.16), 0.7071);
             c.ap1.set (fs, p.tune * 0.7);
             c.ap2.set (fs, p.tune * 1.6);
         }
+        if (p.tune != designed) designBands();
     }
 
     // Ce qui est ajouté au signal (sans le mix)
@@ -74,26 +83,27 @@ struct AuraDsp
             return 0.7 * c.ap2.process (c.ap1.process (y));
         }
 
-        // Harmonique 2 : hf² moins sa moyenne lente (retire le continu), divisé par le RMS
-        // lent pour que le niveau ajouté suive le niveau de la bande (pas son carré).
-        const double sq = hf * hf;
-        c.ms += (sq - c.ms) * msCoef;
-        c.pk = std::max (std::abs (hf), c.pk * rel);
-        // Le RMS lent fixe le niveau en régime stable ; la crête évite qu'une attaque
-        // brutale (RMS encore bas) ne produise un pic : |ajout| reste de l'ordre de |hf|.
-        const double rms = std::max (std::sqrt (c.ms), 0.5 * c.pk) + 1.0e-5;
-        double y = (c.ms - sq) / rms;        // sinus d'amplitude A -> harmonique 2 d'amplitude ~0,7 A
-
-        if (p.mode == Presence)
+        double y = 0.0;
+        const bool presence = p.mode == Presence;
+        for (int b = 0; b < numBands; ++b)
         {
-            // Harmonique 3 discrète (Tchebychev T3, normalisée), sur une bande limitée
-            const double h = std::clamp (c.lpCubic.process (hf) / (1.41421356 * rms), -1.5, 1.5);
-            y += 0.35 * rms * (4.0 * h * h * h - 3.0 * h) * 0.5;
+            const Coef& k = coef[b];
+            Band& s = c.bands[b];
+            const double r1 = k.g * hf + k.re * s.r1 - k.im * s.i1, i1 = k.re * s.i1 + k.im * s.r1;
+            const double r2 = r1 + k.re * s.r2 - k.im * s.i2,       i2 = i1 + k.re * s.i2 + k.im * s.r2;
+            s.r1 = r1; s.i1 = i1; s.r2 = r2; s.i2 = i2;
+            const double a = r2 * r2 + i2 * i2;
+            s.e += (a - s.e) * msCoef;
+            // niveau : puissance lente ; la valeur instantanée évite un pic sur une attaque après un silence
+            const double pw = std::max (s.e, 0.25 * a) + 1.0e-16, amp = std::sqrt (pw), open = pw / (pw + 1.0e-8);
+            const double re2 = r2 * r2 - i2 * i2;
+            double v = re2 / amp;                                        // harmonique 2
+            if (presence) v += k.h3 * (re2 * r2 - 2.0 * r2 * i2 * i2) / pw;   // harmonique 3
+            y += open * v;
         }
-
         // Le niveau est fixé ici une fois pour toutes : seul Mix dose l'effet
         // (à Mix 100 %, l'harmonique 2 sort ~3 dB sous la bande traitée).
-        return c.hpOut.process (y);          // retire les différences de fréquences (graves)
+        return level * y;
     }
 
     // Ce qui est ajouté au canal i (le signal sec reste intact)
@@ -102,5 +112,23 @@ struct AuraDsp
         auto& c = ch[i];
         const double hf = c.hpIn.process (x);
         return p.mix * generate (c, hf);
+    }
+
+private:
+    static constexpr double level = 0.85;
+    Coef coef[maxBands];
+    int numBands = 0;
+    double designed = -1.0;
+
+    void designBands()
+    {
+        designed = p.tune;
+        const double step = std::pow (2.0, 1.0 / 6.0), width = std::pow (2.0, 1.0 / 12.0) - std::pow (2.0, -1.0 / 12.0);
+        numBands = 0;
+        for (double f = p.tune * 0.85; f < topHz && numBands < maxBands; f *= step)
+        {
+            const double r = std::exp (-dsp_util::kPi * f * width / fs), w = 2.0 * dsp_util::kPi * f / fs;
+            coef[numBands++] = { r * std::cos (w), r * std::sin (w), 2.0 * (1.0 - r) * (1.0 - r), f < 7000.0 ? 0.35 : 0.0 };
+        }
     }
 };

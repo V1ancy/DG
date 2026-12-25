@@ -99,6 +99,18 @@ int main()
         else check (db (amp (y, 18000.0) / 0.2) > -25.0, "Aura Presence : touche d'harmonique 3 (dB)", db (amp (y, 18000.0) / 0.2));
     }
 
+    // ---- Aura sur un accord inharmonique : de vraies harmoniques 2, pas des sommes et differences entre les notes
+    {
+        AuraDsp d; AuraDsp::Params p; p.mode = 0; p.mix = 1.0; d.p = p; d.prepare (fs);
+        const double f[5] { 4700, 5350, 6130, 7010, 8270 };
+        auto y = run (2.0, [&] (double t) { double x = 0; for (double q : f) x += 0.04 * std::sin (tw * q * t); return d.added (0, x); });
+        double all = 0, good = 0;
+        for (size_t i = y.size() / 2; i < y.size(); ++i) all += y[i] * y[i];
+        all /= (double) (y.size() - y.size() / 2);
+        for (double q : f) { const double a = amp (y, 2 * q); good += a * a / 2; }
+        check (good / all > 0.85, "Aura accord : part de vraies harmoniques (%)", 100 * good / all);
+    }
+
     // ---- Phoenix II ACM : transparent à 0 % et sans Process, sub centré, image droite, somme mono intacte
     {
         double diff0 = 0, diffP = 0, side50 = -200, side1k = 200, lean = 0, mono = 0;

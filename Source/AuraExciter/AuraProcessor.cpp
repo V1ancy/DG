@@ -10,7 +10,7 @@ namespace
     EffectProcessor::APVTS::ParameterLayout layout()
     {
         EffectProcessor::APVTS::ParameterLayout l;
-        NormalisableRange<float> tune (1000.f, 12000.f, 1.f);
+        NormalisableRange<float> tune (1000.f, 9000.f, 1.f);
         tune.setSkewForCentre (4000.f);
         l.add (std::make_unique<AudioParameterFloat> (ParameterID { "tune", 1 }, "Tune", tune, 4500.f,
                                                       AudioParameterFloatAttributes().withLabel ("Hz")));
@@ -34,9 +34,9 @@ namespace
             P ("Voix - air",             6000.f, 0, 16.f),
             P ("Voix - présence",        3000.f, 1, 12.f),
             P ("Guitare acoustique",     5000.f, 0, 16.f),
-            P ("Overheads / cymbales",   8000.f, 0, 11.f),
+            P ("Overheads / cymbales",   6500.f, 0, 11.f),
             P ("Mix terne",              4500.f, 1, 12.f),
-            P ("Master - air léger",    10000.f, 0,  7.f),
+            P ("Master - air léger",     6000.f, 0,  7.f),
             P ("Synthés - mordant",      3500.f, 1, 18.f)
         };
     }
@@ -88,13 +88,13 @@ namespace
         UiSpec u;
         u.knobs = { { "tune", "tune" }, { "mix", "mix" } };
         u.choices = { { "character", T ("caractère"), {
-            T ("Doux : harmonique 2 seule, comme Sweeten d'Airwindows. Le plus naturel, sans fréquence parasite sur une note seule."),
+            T ("Doux : harmonique 2 seule. Le plus naturel : chaque aigu gagne son octave, sans se mélanger aux autres."),
             T ("Présence : harmonique 2 et une touche d'harmonique 3. Plus de mordant pour une voix en retrait ou un mix terne."),
             T ("Classique : l'ancien traitement, conservé pour comparer. Plus métallique, remonte aussi un peu la bande d'origine.") } } };
         u.toggleTitle = T ("écoute");
         u.toggleText = T ("seulement l'ajout");
         u.tips = {
-            { "tune", T ("Tune : fréquence à partir de laquelle les aigus sont isolés puis excités (1 à 12 kHz). "
+            { "tune", T ("Tune : fréquence à partir de laquelle les aigus sont isolés puis excités (1 à 9 kHz). Ce qui est ajouté commence une octave plus haut. "
                          "Plus bas = plus de haut-médium enrichi, plus haut = seulement l'air et la brillance.") },
             { "mix", T ("Mix : seul dosage de l'effet. La quantité d'harmoniques suit le niveau de la bande aiguë, sans écraser la dynamique. "
                         "Peu suffit : compare souvent avec Mix à 0 %.") },
