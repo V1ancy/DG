@@ -88,7 +88,7 @@ namespace
         u.tips = {
             { "tune", T ("Tune : fréquence à partir de laquelle les aigus sont isolés puis excités (1 à 9 kHz). "
                          "Plus bas = plus de haut-médium enrichi, plus haut = seulement l'air et la brillance.") },
-            { "mix", T ("Mix : niveau de ce qui est ajouté, l'aigu du morceau saturé et densifié. Les détails faibles sont plus relevés que les attaques. "
+            { "mix", T ("Mix : niveau de ce qui est ajouté, l'aigu du morceau saturé et densifié. Le dosage est le même sur les passages faibles et forts. "
                         "À 0 %, rien n'est ajouté. En mastering, 5 à 15 % suffisent.") },
             { "listen", T ("Écoute : n'entend que ce que le plugin ajoute, pour régler Tune. "
                            "À désactiver ensuite, sinon le signal d'origine est coupé.") } };

@@ -103,6 +103,13 @@ int main()
             char s[96]; std::snprintf (s, sizeof s, "Aura Tune %.0f : gain a %.0f Hz (dB)", tune, q);
             check (db (amp (z, q) / 0.05) > 0.4, s, db (amp (z, q) / 0.05));
         }
+        for (double lv : { 0.3, 0.03, 0.003 })
+        {
+            AuraDsp h; h.p = p; h.prepare (fs);
+            auto z = run (1.0, [&] (double t) { return h.added (0, lv * std::sin (tw * 6000.0 * t)); });
+            char s[96]; std::snprintf (s, sizeof s, "Aura : harmonique 2 constante, entree %.0f dBFS (dB)", db (lv));
+            check (std::abs (db (amp (z, 12000.0) / amp (z, 6000.0)) + 18.0) < 3.0, s, db (amp (z, 12000.0) / amp (z, 6000.0)));
+        }
         AuraDsp l; l.p = p; l.prepare (fs);
         auto z = run (1.0, [&] (double t) { return l.added (0, 0.2 * std::sin (tw * 500.0 * t)); });
         check (db (amp (z, 500.0) / 0.2) < -40.0, "Aura : rien d'ajoute a 500 Hz (dB)", db (amp (z, 500.0) / 0.2));

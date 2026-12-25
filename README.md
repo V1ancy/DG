@@ -59,7 +59,8 @@ entrée et ajout pour Aura Exciter et Low Bloom) ; Low Bloom garde son analyse d
 Les deux plugins partagent les mêmes noms : Tune, Mix, Écoute. Chaque moteur ne calcule que
 « ce qui est ajouté » ; le signal sec reste intact (`Source/Common/EffectProcessor.h` fait le mélange).
 
-Aura Exciter : aigus isolés, saturés avec plus de gain sur les détails faibles, puis ajoutés en phase au signal d'origine, qui passe intact (1.8).
+Aura Exciter : aigus isolés, saturés dans la même proportion à tous les niveaux, puis ajoutés en phase au signal d'origine, qui passe intact (1.9). Idée du dosage
+commandé par l'enveloppe : modèle de l'Aphex Type B de Jatin Chowdhury (BSD 3-Clause).
 Deux réglages : Tune et Mix.
 
 Low Bloom : harmoniques sans fondamentale (bande grave mono normalisée par son enveloppe, polynômes de

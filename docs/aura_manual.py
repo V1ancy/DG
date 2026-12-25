@@ -1,17 +1,18 @@
 import os, sys
 from manlib import Manual
 
-m = Manual("Aura Exciter", "1.8.0",
+m = Manual("Aura Exciter", "1.9.0",
            "Excitation des aigus sur le principe de l'aural exciter.",
            "VST3 (Windows, macOS).", accent="#c8962a", header="#f6eedb")
 
 m.h1("1. À quoi sert Aura Exciter")
-m.p("Aura Exciter isole les aigus au-dessus d'une fréquence choisie, les sature légèrement en relevant leurs détails faibles, "
+m.p("Aura Exciter isole les aigus au-dessus d'une fréquence choisie, les sature légèrement, "
     "puis ajoute le résultat au signal d'origine, qui passe intact. Une voix gagne en présence, une guitare acoustique en "
     "définition, un mix terne en air.")
-m.p("La version 1.8 revient au moteur du début : ce qui est ajouté est l'aigu du morceau, densifié. Les versions 1.2 à 1.7 "
+m.p("Depuis la version 1.8, Aura revient au principe du début : ce qui est ajouté est l'aigu du morceau, densifié. Les versions 1.2 à 1.7 "
     "n'ajoutaient que des harmoniques fabriquées, qui s'entendaient comme des notes étrangères au son. Le défaut de phase de la "
-    "toute première version, qui retirait de l'air au-dessus de 13 kHz, est corrigé.")
+    "toute première version, qui retirait de l'air au-dessus de 13 kHz, est corrigé. La version 1.9 garde la même proportion d'harmoniques à tous les niveaux : un passage doux est enrichi autant qu'un "
+    "passage fort, sans relever le souffle davantage.")
 m.note("Peu suffit : un exciter s'entend surtout quand on le coupe. Comparez souvent avec Mix à 0 %.")
 
 m.install("Aura Exciter")
@@ -31,8 +32,8 @@ m.table([
     ["3 à 7 kHz", "Aigus", "Brillance, définition"],
     ["7 à 9 kHz", "Extrême aigu", "Air, ouverture"],
 ], [40, 50, 80])
-m.p("<b>Mix</b> (0 à 100 %, 20 % par défaut) dose ce qui est ajouté. À 25 %, un mix gagne environ 2 à 3 dB au-dessus de 9 kHz ; "
-    "les détails faibles sont plus relevés que les attaques. Juste sous Tune, l'aigu baisse légèrement (moins de 1 dB le plus souvent) : "
+m.p("<b>Mix</b> (0 à 100 %, 20 % par défaut) dose ce qui est ajouté. À 25 %, un mix gagne environ 2 à 3 dB au-dessus de 9 kHz. "
+    "Juste sous Tune, l'aigu baisse légèrement (moins de 1 dB le plus souvent) : "
     "c'est la signature d'un aural exciter. À 0 %, rien n'est ajouté.")
 m.p("<b>Écoute</b> ne fait entendre que ce que le plugin ajoute. Réglez Tune ainsi, puis désactivez-la : tant qu'elle est "
     "active, le signal d'origine est coupé.")
@@ -64,5 +65,5 @@ m.table([
     ["Bypass, Tips", "Off / On", "Off, On"],
 ], [50, 80, 40])
 m.space(16)
-m.sm("Aura Exciter 1.8.0 — Dietcoke audio. Police Inter (SIL OFL). Construit avec JUCE.")
+m.sm("Aura Exciter 1.9.0 — Dietcoke audio. Police Inter (SIL OFL). Construit avec JUCE.")
 m.build(sys.argv[1])

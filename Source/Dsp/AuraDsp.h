@@ -1,6 +1,12 @@
 // Exciter d'aigus, sur le principe de l'« aural exciter » :
-// bande haute isolée -> saturation dynamique (plus de gain sur les passages faibles) -> déphasage
-// -> filtre -> ajout discret au signal d'origine, qui passe intact.
+// bande haute isolée -> saturation tenue au niveau du son -> filtre -> déphasage
+// -> ajout discret au signal d'origine, qui passe intact.
+//
+// La saturation suit l'enveloppe : les harmoniques gardent la même proportion sur un passage faible ou fort (rang 2 à
+// environ -18 dB, rang 3 à -23 dB), au lieu de disparaître dès que le son baisse, et le souffle n'est pas plus relevé que la
+// musique. L'idée d'un générateur commandé par une enveloppe d'environ 50 ms vient du modèle de l'Aphex Type B de Jatin
+// Chowdhury (github.com/jatinchowdhury18/Aphex_Exciter, BSD 3-Clause) ; aucun code n'en est repris. Le circuit complet, essayé
+// sur de la musique, ajoute surtout de l'intermodulation et s'annule en partie avec l'aigu d'origine.
 //
 // Ce qui est ajouté reste donc l'aigu du morceau, densifié et un peu enrichi. Deux essais (v2 et v3) n'ajoutaient
 // que des harmoniques fabriquées à l'octave : écoutées seules, c'étaient des notes étrangères au son. Abandonnés.
@@ -19,8 +25,8 @@ struct AuraDsp
         void reset() { hpIn.reset(); hpOut.reset(); ap.reset(); env = 0.0; }
     };
 
-    static constexpr double level = 0.35;
-    double fs = 88200.0, atk = 0.0, rel = 0.0;
+    static constexpr double level = 1.9, bias = 0.3;   // bias : harmoniques paires
+    double fs = 88200.0, atk = 0.0, rel = 0.0, offset = 0.0;
     Params p;
     Channel ch[2];
 
@@ -29,6 +35,7 @@ struct AuraDsp
         fs  = rate;
         atk = std::exp (-1.0 / (0.0005 * fs));
         rel = std::exp (-1.0 / (0.040  * fs));
+        offset = std::tanh (bias);
         for (auto& c : ch) c.reset();
         update (p);
     }
@@ -53,10 +60,8 @@ struct AuraDsp
         const double hf = c.hpIn.process (x), a = std::abs (hf);
         c.env = (a > c.env) ? atk * c.env + (1.0 - atk) * a
                             : rel * c.env + (1.0 - rel) * a;
-        const double gain = 1.0 + 6.0 / (1.0 + 8.0 * c.env);
-        constexpr double bias = 0.18;                                    // un peu d'harmoniques paires
-        double y = std::tanh (hf * gain + bias) - std::tanh (bias);
-        y = c.hpOut.process (y);
+        const double e = c.env + 1.0e-9, open = e * e / (e * e + 1.0e-7);   // sous -70 dBFS environ, rien n'est ajouté
+        const double y = c.hpOut.process (e * open * (std::tanh (hf / e + bias) - offset));
         return p.mix * level * c.ap.process (y);
     }
 };
