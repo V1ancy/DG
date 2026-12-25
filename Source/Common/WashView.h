@@ -74,12 +74,11 @@ public:
         tipsAtt = std::make_unique<ButtonAtt> (proc.apvts, "tips", tipsBtn);
 
         // caractère, et écoute de ce qui est ajouté
-        const auto& ch = spec.choices.front();
-        if (auto* choice = dynamic_cast<juce::AudioParameterChoice*> (proc.apvts.getParameter (ch.id)))
+        if (auto* choice = hasChoice() ? dynamic_cast<juce::AudioParameterChoice*> (proc.apvts.getParameter (spec.choices.front().id)) : nullptr)
             for (int i = 0; i < choice->choices.size(); ++i)
             {
                 auto b = std::make_unique<juce::TextButton> (choice->choices[i].toLowerCase());
-                b->setTooltip (ch.text[i]);
+                b->setTooltip (spec.choices.front().text[i]);
                 b->onClick = [this, i] { proc.setParam (spec.choices.front().id, (float) i); };
                 addAndMakeVisible (*b);
                 choiceBtns.push_back (std::move (b));
@@ -111,7 +110,7 @@ public:
         display->setBounds (layout.display);
         ui::Buttons bs;
         for (auto& b : choiceBtns) bs.push_back (b.get());
-        choiceTrack = ui::placeSegment (bs, 26, 422);
+        if (! bs.empty()) choiceTrack = ui::placeSegment (bs, 26, 422);
         toggleTrack = ui::placeSegment ({ &toggleBtn }, layout.display.getX(), 422);
     }
 
@@ -120,7 +119,7 @@ public:
         ui::drawBackground (g, getLocalBounds().toFloat());
         ui::wordmark (g, layout.name);
         for (auto& k : knobs) ui::knobCaption (g, k->slider, k->title, valueText (k->id));
-        ui::segment (g, choiceTrack, spec.choices.front().title);
+        if (hasChoice()) ui::segment (g, choiceTrack, spec.choices.front().title);
         ui::segment (g, toggleTrack, spec.toggleTitle, false);
     }
 
@@ -137,9 +136,11 @@ private:
         juce::String id, title;
     };
 
+    bool hasChoice() const { return ! spec.choices.empty(); }
+
     void timerCallback() override
     {
-        const int sel = juce::roundToInt (proc.param (spec.choices.front().id.toRawUTF8()));
+        const int sel = hasChoice() ? juce::roundToInt (proc.param (spec.choices.front().id.toRawUTF8())) : 0;
         for (size_t i = 0; i < choiceBtns.size(); ++i) choiceBtns[i]->setToggleState ((int) i == sel, juce::dontSendNotification);
         for (int s = 0; s < 2; ++s) abBtn[s].setToggleState (proc.currentAB == s, juce::dontSendNotification);
 

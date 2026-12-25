@@ -14,30 +14,26 @@ namespace
         tune.setSkewForCentre (4000.f);
         l.add (std::make_unique<AudioParameterFloat> (ParameterID { "tune", 1 }, "Tune", tune, 4500.f,
                                                       AudioParameterFloatAttributes().withLabel ("Hz")));
-        l.add (std::make_unique<AudioParameterChoice> (ParameterID { "character", 3 }, T ("Caractère"),
-               StringArray { "Doux", T ("Présence"), "Classique" }, 0));
         l.add (std::make_unique<AudioParameterFloat> (ParameterID { "mix", 2 }, "Mix",
-               NormalisableRange<float> (0.f, 100.f, 0.01f), 15.f, AudioParameterFloatAttributes().withLabel ("%")));
+               NormalisableRange<float> (0.f, 100.f, 0.01f), 20.f, AudioParameterFloatAttributes().withLabel ("%")));
         l.add (std::make_unique<AudioParameterBool> (ParameterID { "listen", 1 }, T ("Écoute"), false));
         return l;
     }
 
     std::vector<EffectProcessor::Preset> presets()
     {
-        // tune Hz, caractère (0 doux, 1 présence, 2 classique), mix %
-        auto P = [] (const char* n, float tune, int car, float mix) {
-            return EffectProcessor::Preset { T (n), { { "tune", tune }, { "character", (float) car },
-                                                      { "mix", mix }, { "listen", 0.f } } };
+        auto P = [] (const char* n, float tune, float mix) {
+            return EffectProcessor::Preset { T (n), { { "tune", tune }, { "mix", mix }, { "listen", 0.f } } };
         };
         return {
-            P ("Neutre",                 4500.f, 0,  0.f),
-            P ("Voix - air",             6000.f, 0, 16.f),
-            P ("Voix - présence",        3000.f, 1, 12.f),
-            P ("Guitare acoustique",     5000.f, 0, 16.f),
-            P ("Overheads / cymbales",   6500.f, 0, 11.f),
-            P ("Mix terne",              4500.f, 1, 12.f),
-            P ("Master - air léger",     6000.f, 0,  7.f),
-            P ("Synthés - mordant",      3500.f, 1, 18.f)
+            P ("Neutre",                 4500.f,  0.f),
+            P ("Voix - air",             6000.f, 25.f),
+            P ("Voix - présence",        2800.f, 20.f),
+            P ("Guitare acoustique",     5000.f, 25.f),
+            P ("Overheads / cymbales",   7000.f, 20.f),
+            P ("Mix terne",              4500.f, 25.f),
+            P ("Master - air léger",     6500.f, 10.f),
+            P ("Synthés - mordant",      3500.f, 35.f)
         };
     }
 
@@ -87,17 +83,13 @@ namespace
     {
         UiSpec u;
         u.knobs = { { "tune", "tune" }, { "mix", "mix" } };
-        u.choices = { { "character", T ("caractère"), {
-            T ("Doux : harmonique 2 seule. Le plus naturel : chaque aigu gagne son octave, sans se mélanger aux autres."),
-            T ("Présence : harmonique 2 et une touche d'harmonique 3. Plus de mordant pour une voix en retrait ou un mix terne."),
-            T ("Classique : l'ancien traitement, conservé pour comparer. Plus métallique, remonte aussi un peu la bande d'origine.") } } };
         u.toggleTitle = T ("écoute");
         u.toggleText = T ("seulement l'ajout");
         u.tips = {
-            { "tune", T ("Tune : fréquence à partir de laquelle les aigus sont isolés puis excités (1 à 9 kHz). Ce qui est ajouté commence une octave plus haut. "
+            { "tune", T ("Tune : fréquence à partir de laquelle les aigus sont isolés puis excités (1 à 9 kHz). "
                          "Plus bas = plus de haut-médium enrichi, plus haut = seulement l'air et la brillance.") },
-            { "mix", T ("Mix : seul dosage de l'effet. La quantité d'harmoniques suit le niveau de la bande aiguë, sans écraser la dynamique. "
-                        "Peu suffit : compare souvent avec Mix à 0 %.") },
+            { "mix", T ("Mix : niveau de ce qui est ajouté, l'aigu du morceau saturé et densifié. Les détails faibles sont plus relevés que les attaques. "
+                        "À 0 %, rien n'est ajouté. En mastering, 5 à 15 % suffisent.") },
             { "listen", T ("Écoute : n'entend que ce que le plugin ajoute, pour régler Tune. "
                            "À désactiver ensuite, sinon le signal d'origine est coupé.") } };
         u.display = [&proc] { return std::make_unique<AuraDisplay> (proc); };
@@ -108,7 +100,7 @@ namespace
 class AuraProcessor : public EffectProcessor
 {
 public:
-    AuraProcessor() : EffectProcessor ("Aura Exciter", T ("Excitation d'aigus par harmonique 2"), layout(), presets())
+    AuraProcessor() : EffectProcessor ("Aura Exciter", T ("Excitation d'aigus, principe de l'aural exciter"), layout(), presets())
     {
         uiSpec = makeUi (*this);
     }
@@ -124,8 +116,6 @@ private:
     {
         AuraDsp::Params p;
         p.tune  = param ("tune");
-        p.mode  = jlimit (0, 2, roundToInt (param ("character")));
-        p.color = 0.35;   // Classique : réglage « Équilibré » de l'ancienne version
         p.mix   = param ("mix") / 100.0;
         dsp.update (p);
     }

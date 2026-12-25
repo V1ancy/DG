@@ -55,13 +55,12 @@ Presets, comparateur A/B, Bypass sans clic, Tips, potards anthracite, fenêtre r
 Affichage minimal (1.4) : deux rangées de LED de niveau, une tous les 3 dB (entrée et sortie pour Phoenix,
 entrée et ajout pour Aura Exciter et Low Bloom) ; Low Bloom garde son analyse des graves en une ligne. Les identifiants de paramètres de Phoenix sont inchangés.
 
-## Aura Exciter et Low Bloom (1.3)
-Les deux plugins partagent les mêmes noms : Tune, Caractère, Mix, Écoute. Chaque moteur ne calcule que
+## Aura Exciter et Low Bloom
+Les deux plugins partagent les mêmes noms : Tune, Mix, Écoute. Chaque moteur ne calcule que
 « ce qui est ajouté » ; le signal sec reste intact (`Source/Common/EffectProcessor.h` fait le mélange).
 
-Aura Exciter : harmonique 2 (principe de Sweeten d'Airwindows, MIT), calculée séparément par bandes d'un sixième d'octave et
-normalisée par le niveau de chaque bande (1.7) : pas de sommes ni de différences entre les notes d'un accord. Caractères Doux, Présence (+ harmonique 3), Classique (ancien traitement). Le potard Harmonics, qui
-faisait double emploi avec Mix, est retiré : Mix est le seul dosage.
+Aura Exciter : aigus isolés, saturés avec plus de gain sur les détails faibles, puis ajoutés en phase au signal d'origine, qui passe intact (1.8).
+Deux réglages : Tune et Mix.
 
 Low Bloom : harmoniques sans fondamentale (bande grave mono normalisée par son enveloppe, polynômes de
 Tchebychev, filtrage entre Tune et 5 x Tune). La note d'origine n'est jamais modifiée. Dureté règle la part

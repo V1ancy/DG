@@ -85,30 +85,27 @@ int main()
       const double v = db (amp (y, note / 2) / A);
       check (v > -9.0 && v < -5.0, "Sub 100 % : sous-octave (dB / note)", v); }
 
-    // ---- Aura : Doux = harmonique 2 seule ; Mix pilote seul le niveau
-    for (int mode = 0; mode < 2; ++mode)
+    // ---- Aura : ce qui est ajouté reste l'aigu du son (pas des notes étrangères), rien sous Tune, et l'air ne s'annule pas
     {
-        AuraDsp d; AuraDsp::Params p; p.mode = mode; p.mix = 1.0; d.p = p; d.prepare (fs);
-        auto y = run (1.0, [&] (double t) { return d.added (0, 0.2 * std::sin (tw * 6000.0 * t)); });
-        char s[96];
-        std::snprintf (s, sizeof s, "Aura caractere %d : harmonique 2 a Mix 100 %% (dB)", mode);
-        check (std::abs (db (amp (y, 12000.0) / 0.2) + 3.4) < 1.0, s, db (amp (y, 12000.0) / 0.2));
-        std::snprintf (s, sizeof s, "Aura caractere %d : fondamentale ajoutee (dB)", mode);
-        check (db (amp (y, 6000.0) / 0.2) < -35.0, s, db (amp (y, 6000.0) / 0.2));
-        if (mode == 0) check (db (amp (y, 18000.0) / 0.2) < -60.0, "Aura Doux : pas d'harmonique 3 (dB)", db (amp (y, 18000.0) / 0.2));
-        else check (db (amp (y, 18000.0) / 0.2) > -25.0, "Aura Presence : touche d'harmonique 3 (dB)", db (amp (y, 18000.0) / 0.2));
-    }
-
-    // ---- Aura sur un accord inharmonique : de vraies harmoniques 2, pas des sommes et differences entre les notes
-    {
-        AuraDsp d; AuraDsp::Params p; p.mode = 0; p.mix = 1.0; d.p = p; d.prepare (fs);
-        const double f[5] { 4700, 5350, 6130, 7010, 8270 };
-        auto y = run (2.0, [&] (double t) { double x = 0; for (double q : f) x += 0.04 * std::sin (tw * q * t); return d.added (0, x); });
-        double all = 0, good = 0;
+        const double f[5] { 6130, 7010, 8270, 10900, 14300 };
+        AuraDsp d; AuraDsp::Params p; p.mix = 1.0; d.p = p; d.prepare (fs);
+        auto y = run (2.0, [&] (double t) { double x = 0; for (double q : f) x += 0.03 * std::sin (tw * q * t); return d.added (0, x); });
+        double all = 0, own = 0;
         for (size_t i = y.size() / 2; i < y.size(); ++i) all += y[i] * y[i];
         all /= (double) (y.size() - y.size() / 2);
-        for (double q : f) { const double a = amp (y, 2 * q); good += a * a / 2; }
-        check (good / all > 0.85, "Aura accord : part de vraies harmoniques (%)", 100 * good / all);
+        for (double q : f) { const double a = amp (y, q); own += a * a / 2; }
+        check (own / all > 0.90, "Aura accord : part de l'ajout aux frequences du son (%)", 100 * own / all);
+        for (double tune : { 2500.0, 4500.0, 8000.0 }) for (double q : { 12000.0, 16000.0 })
+        {
+            if (q < 1.4 * tune) continue;
+            AuraDsp e; AuraDsp::Params pe; pe.tune = tune; pe.mix = 0.25; e.p = pe; e.prepare (fs);
+            auto z = run (1.0, [&] (double t) { const double x = 0.05 * std::sin (tw * q * t); return x + e.added (0, x); });
+            char s[96]; std::snprintf (s, sizeof s, "Aura Tune %.0f : gain a %.0f Hz (dB)", tune, q);
+            check (db (amp (z, q) / 0.05) > 0.4, s, db (amp (z, q) / 0.05));
+        }
+        AuraDsp l; l.p = p; l.prepare (fs);
+        auto z = run (1.0, [&] (double t) { return l.added (0, 0.2 * std::sin (tw * 500.0 * t)); });
+        check (db (amp (z, 500.0) / 0.2) < -40.0, "Aura : rien d'ajoute a 500 Hz (dB)", db (amp (z, 500.0) / 0.2));
     }
 
     // ---- Phoenix II ACM : transparent à 0 % et sans Process, sub centré, image droite, somme mono intacte
