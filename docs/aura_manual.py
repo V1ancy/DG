@@ -25,7 +25,7 @@ m.p("L'interface reprend celle de Smooth. En haut : le menu <b>Presets</b>, le c
     "<b>Bypass</b> sans clic et <b>Tips</b> pour les info-bulles. À gauche, les potards <b>Tune</b> et <b>Mix</b>. À droite, "
     "le panneau <b>Harmoniques</b> réunit le <b>Caractère</b> et l'<b>Écoute</b>, puis deux rangées de LED (une tous les "
     "3 dB) : le niveau d'entrée et celui de ce qui est ajouté.")
-m.image(os.path.join(os.path.dirname(os.path.abspath(__file__)), "aura_interface.png"), 858, 416)
+m.image(os.path.join(os.path.dirname(os.path.abspath(__file__)), "aura_interface.png"), 660, 470)
 
 m.h1("4. Les réglages")
 m.p("<b>Tune</b> (1 à 9 kHz, 4,5 kHz par défaut) est la fréquence à partir de laquelle les aigus sont isolés puis excités. "
