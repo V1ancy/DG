@@ -1,7 +1,7 @@
 import os, sys
 from manlib import Manual
 
-m = Manual("Phoenix II", "1.5.0",
+m = Manual("Phoenix II", "1.10.0",
            "Saturation façon bande, fidèle au JSFX JClones Phoenix, avec un mode ACM.",
            "VST3 (Windows, macOS).", accent="#24797d", header="#dcebea")
 
@@ -17,7 +17,7 @@ m.install("Phoenix II")
 m.h1("3. L'interface")
 m.image(os.path.join(os.path.dirname(os.path.abspath(__file__)), "phoenix2_interface.png"), 830, 304)
 m.p("Glissez verticalement sur un potard ou sur sa valeur ; Maj ralentit le mouvement, un double-clic remet la valeur par "
-    "défaut. Pour Brightness et Type, cliquez sur un nom ou sur la case noire. En haut : <b>Presets</b>, le comparateur "
+    "défaut. Pour Brightness et Type, cliquez sur un nom ou sur la case noire ; pour ACM, sur le mode voulu. En haut : <b>Presets</b>, le comparateur "
     "<b>A / B</b> (A&gt;B copie le réglage dans l'autre mémoire), <b>Tips</b> pour les info-bulles et <b>Bypass</b>. "
     "La fenêtre se redimensionne en gardant ses proportions.")
 
@@ -26,9 +26,11 @@ m.p("<b>Input Trim</b> est le gain avant traitement : plus le signal entre fort,
     "quantité de traitement ; à 0 %, le signal passe sans coloration. <b>Output Trim</b> est le gain de sortie. "
     "<b>Auto Gain</b> compense en partie la montée de volume due à Process.")
 m.p("<b>ACM</b> donne à la gauche et à la droite de petits écarts opposés dans la saturation, comme deux canaux d'une "
-    "machine analogique jamais tout à fait identiques. L'effet dépend de Process et reste subtil : essayez 30 à 50 %. "
-    "Les écarts sont filtrés sous 150 Hz pour garder le grave centré. À 0 %, il n'y a aucun écart. Sur une piste mono, "
-    "ACM est sans effet.")
+    "machine analogique jamais tout à fait identiques. Trois modes : <b>discret</b> (0,1 à 0,4 dB d'écart selon la bande, "
+    "pour un master), <b>vivant</b> (deux fois plus, pour un bus ou un mix) et <b>ample</b> (trois fois et demie, pour une piste ou un "
+    "effet). Plus Process est haut, plus les écarts sont grands. Le grave reste centré et la somme mono change très "
+    "peu. Sur <b>off</b>, il n'y a aucun écart. Sur une piste mono, ACM est sans effet. Le discret correspond à l'ancien réglage "
+    "à 100 % ; un projet qui utilisait un pourcentage s'ouvre en discret.")
 
 m.h1("5. Brightness et Type")
 m.p("Mesures à Process 60 %, Auto Gain actif. Distorsion à 1 kHz, Brightness sur Gold.")
@@ -52,10 +54,10 @@ m.table([
     ["Brightness", "Opal, Gold, Sapphire", "Gold"],
     ["Type", "Luminescent, Iridescent, Radiant, Luster, Dark Essence", "Iridescent"],
     ["Auto Gain", "Off / On", "Off"],
-    ["ACM", "0 à 100 %", "0 %"],
+    ["ACM", "Off, Discret, Vivant, Ample", "Off"],
 ], [40, 90, 40])
-m.sm("Les presets d'usine sont des points de départ ; tous remettent ACM à 0 %.")
+m.sm("Les presets d'usine sont des points de départ ; tous remettent ACM sur off.")
 m.space(12)
-m.sm("Phoenix II 1.5.0 — Dietcoke audio. Traitement et interface dérivés de JClones_Phoenix.jsfx, Copyright (c) 2026 JClones, "
+m.sm("Phoenix II 1.10.0 — Dietcoke audio. Traitement et interface dérivés de JClones_Phoenix.jsfx, Copyright (c) 2026 JClones, "
      "licence MIT (texte complet : LICENSES/JClones-MIT.txt, github.com/JClones/JSFXClones). Construit avec JUCE.")
 m.build(sys.argv[1])

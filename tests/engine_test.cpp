@@ -1,3 +1,4 @@
+#include <complex>
 // Tests des moteurs DSP (sans JUCE) : vérifie ce que promettent l'interface et les manuels.
 // c++ -O2 -std=c++17 tests/engine_test.cpp -o engine_test && ./engine_test
 #include "../Source/Dsp/LowDsp.h"
@@ -115,7 +116,7 @@ int main()
         check (db (amp (z, 500.0) / 0.2) < -40.0, "Aura : rien d'ajoute a 500 Hz (dB)", db (amp (z, 500.0) / 0.2));
     }
 
-    // ---- Phoenix II ACM : transparent à 0 % et sans Process, sub centré, image droite, somme mono intacte
+    // ---- Phoenix II ACM : transparent sur off et sans Process, sub centré, image droite, somme mono intacte
     {
         double diff0 = 0, diffP = 0, side50 = -200, side1k = 200, lean = 0, mono = 0;
         for (int type = 0; type < 5; ++type) for (int br = 0; br < 3; ++br) for (double sr : { 44100.0, 48000.0, 96000.0 })
@@ -150,13 +151,38 @@ int main()
                 mono = std::max (mono, std::abs (10 * std::log10 (M / M0)));
             }
         }
-        check (diff0 == 0.0, "Phoenix II ACM 0 % : identique a l'original (ecart max)", diff0);
+        check (diff0 == 0.0, "Phoenix II ACM off : identique a l'original (ecart max)", diff0);
         check (diffP < 1e-12, "Phoenix II Process 0 % : ACM sans effet (ecart max)", diffP);
-        check (side50 < -45.0, "Phoenix II ACM 100 % : Side a 50 Hz (dB / Mid)", side50);
-        check (side1k > -50.0, "Phoenix II ACM 100 % : Side present a 1 kHz (dB / Mid)", side1k);
-        check (lean < 0.6, "Phoenix II ACM 100 % : ecart gauche/droite max (dB)", lean);
-        check (mono < 0.1, "Phoenix II ACM 100 % : variation de la somme mono (dB)", mono);
+        check (side50 < -45.0, "Phoenix II ACM discret : Side a 50 Hz (dB / Mid)", side50);
+        check (side1k > -50.0, "Phoenix II ACM discret : Side present a 1 kHz (dB / Mid)", side1k);
+        check (lean < 0.6, "Phoenix II ACM discret : ecart gauche/droite max (dB)", lean);
+        check (mono < 0.1, "Phoenix II ACM discret : variation de la somme mono (dB)", mono);
         std::printf ("     lean %.3f dB, mono %.3f dB\n", lean, mono);
+        // chaque mode s'entend plus que le précédent, reste stable à fond et ne vide pas la somme mono
+        double before = -200;
+        for (int mode = 1; mode < 4; ++mode)
+        {
+            double side = 0, mid = 0, low = -200, top = 0, sum = 0;
+            for (int type = 0; type < 5; ++type) for (double pr : { 0.3, 1.0 }) for (double f : { 50.0, 1000.0, 10000.0 })
+            {
+                Phoenix2Stereo e, r; e.prepare (44100); r.prepare (44100); e.set (2, type, pr, true, acmDepth (mode)); r.set (2, type, pr, true, 0);
+                double S = 0, M = 0, M0 = 0;
+                std::complex<double> fs1 = 0, fm1 = 0;                 // la fondamentale seule : les harmoniques du grave, plus haut, ont le droit de s'écarter
+                for (int n = 0; n < 44100; ++n)
+                {
+                    const double x = 0.9 * std::sin (tw * f * n / 44100), l = e.process (0, x), q = e.process (1, x), o = r.process (0, x);
+                    top = std::max ({ top, std::abs (l), std::abs (q) });
+                    if (n > 22050) { S += (l - q) * (l - q) / 4; M += (l + q) * (l + q) / 4; M0 += o * o; }
+                    if (n >= 22050) { const auto w = std::polar (1.0, -tw * f * n / 44100); fs1 += (l - q) * w; fm1 += (l + q) * w; }
+                }
+                if (f == 50.0) low = std::max (low, 20 * std::log10 (std::abs (fs1) / std::abs (fm1))); else { side += S; mid += M; }
+                sum = std::max (sum, std::abs (10 * std::log10 (M / M0)));
+            }
+            const double w = 10 * std::log10 (side / mid);
+            check (w > before + 3.0, "Phoenix II ACM : chaque mode plus large que le precedent (Side dB)", w); before = w;
+            check (low < -35.0, "Phoenix II ACM : grave centre dans tous les modes (dB)", low);
+            check (top < 2.0 && sum < 0.5, "Phoenix II ACM : stable, somme mono tenue (dB)", sum);
+        }
     }
 
     std::printf (failures == 0 ? "\nTous les tests passent.\n" : "\n%d echec(s).\n", failures);

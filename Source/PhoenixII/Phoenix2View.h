@@ -213,12 +213,12 @@ public:
     explicit View (DgProcessor& p) : proc (p), background (makeBackground())
     {
         setLookAndFeel (&lnf);
-        static const char* ids[6] = { "inTrim", "process", "outTrim", "brightness", "type", "acm" };
+        static const char* ids[6] = { "inTrim", "process", "outTrim", "brightness", "type" };
         auto tip = [this] (const juce::String& id) { auto it = proc.uiSpec.tips.find (id); return it != proc.uiSpec.tips.end() ? it->second : juce::String(); };
 
-        for (int i = 0; i < 11; ++i)          // 0-4 potards, 5-9 leurs valeurs, 10 ACM
+        for (int i = 0; i < 10; ++i)          // 0-4 potards, 5-9 leurs valeurs
         {
-            const int k = i == 10 ? 5 : i % 5;
+            const int k = i % 5;
             const juce::String id (ids[k]);
             auto c = std::make_unique<Control> (i < 5);
             auto* prm = proc.apvts.getParameter (id);
@@ -229,7 +229,6 @@ public:
                 const float v = prm->convertFrom0to1 (prm->getValue());
                 if (k == 0 || k == 2) return juce::String (std::abs (v) < 0.005f ? 0.0f : v, 2) + " dB";
                 if (k == 1) return juce::String (v, 2);
-                if (k == 5) return juce::String (juce::roundToInt (v)) + " %";
                 return prm->getCurrentValueAsText();
             };
             if (k == 3 || k == 4)
@@ -244,8 +243,7 @@ public:
                 if (i >= 5) c->onMenu = [this, id, raw = c.get()] { showChoices (id, *raw); };
             }
             if (i < 5) c->setBounds (juce::Rectangle<float> (88.0f, 88.0f).withCentre (knobCentre (i)).toNearestInt());
-            else if (i < 10) c->setBounds (col (14 * k), row (9), 120, 20);
-            else c->setBounds (col (36), row (11), 120, 20);
+            else c->setBounds (col (14 * k), row (9), 120, 20);
             addAndMakeVisible (*c);
             atts.push_back (std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment> (proc.apvts, id, *c));
             c->setDoubleClickReturnValue (true, prm->convertFrom0to1 (prm->getDefaultValue()));
@@ -257,6 +255,8 @@ public:
         addChoice ("type", 0, "Luminescent", 66, 2);    addChoice ("type", 1, "Iridescent", 67, 3);
         addChoice ("type", 2, "Radiant", 68, 4);        addChoice ("type", 3, "Luster", 67, 5);
         addChoice ("type", 4, "Dark Essence", 66, 6);
+        addChoice ("acmMode", 0, "off", 28, 11);        addChoice ("acmMode", 1, "discret", 33, 11);
+        addChoice ("acmMode", 2, "vivant", 42, 11);     addChoice ("acmMode", 3, "ample", 50, 11);
 
         presets.setTooltip (ui::T ("Presets d'usine : points de départ, à affiner à l'oreille."));
         presets.valueText = [] { return juce::String ("Presets"); };
@@ -307,7 +307,7 @@ public:
         drawGrid (g, "-10 DB 10", col (1), row (7), t);
         drawGrid (g, "0     100", col (15), row (7), t);
         drawGrid (g, "-6  DB  6", col (29), row (7), t);
-        drawGrid (g, "ACM", col (32), row (11), t);
+        drawGrid (g, "ACM", col (23), row (11), t);
         g.setColour (text.withAlpha (0.35f * fade));
         for (int i = 0; i < 3; ++i)
             for (double a : { -0.75, -0.375, 0.0, 0.375, 0.75 })

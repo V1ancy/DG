@@ -14,6 +14,16 @@ public:
     void processBlock (juce::AudioBuffer<float>&, juce::MidiBuffer&) override;
     juce::AudioProcessorEditor* createEditor() override { return new px2::Editor (*this); }
 
+    // Avant la 1.10, l'ACM était un pourcentage : tout ce qui dépassait 0 devient « discret » (l'ancien 100 %)
+    void setStateInformation (const void* data, int size) override
+    {
+        DgProcessor::setStateInformation (data, size);
+        if (auto xml = getXmlFromBinary (data, size))
+            if (xml->getChildByAttribute ("id", "acmMode") == nullptr)
+                if (auto* old = xml->getChildByAttribute ("id", "acm"))
+                    setParam ("acmMode", old->getDoubleAttribute ("value") > 0.5 ? 1.0f : 0.0f);
+    }
+
 private:
     Phoenix2Stereo engine;
     double wetGain = 1.0, rampCoef = 0.001;
@@ -41,8 +51,8 @@ namespace
         l.add (std::make_unique<AudioParameterChoice> (ParameterID { "type", 1 }, "Type",
                StringArray { "Luminescent", "Iridescent", "Radiant", "Luster", "Dark Essence" }, 1));
         l.add (std::make_unique<AudioParameterBool> (ParameterID { "autoGain", 1 }, "Auto Gain", false));
-        l.add (std::make_unique<AudioParameterFloat> (ParameterID { "acm", 1 }, "ACM",
-               NormalisableRange<float> (0.f, 100.f, 1.f), 0.f, AudioParameterFloatAttributes().withLabel ("%")));
+        l.add (std::make_unique<AudioParameterChoice> (ParameterID { "acmMode", 2 }, "ACM",
+               StringArray { "Off", "Discret", "Vivant", "Ample" }, 0));
         return l;
     }
 
@@ -52,7 +62,7 @@ namespace
         auto P = [] (const char* n, float proc, int bright, int type, bool autoG) {
             return DgProcessor::Preset { T (n), { { "inTrim", 0.f }, { "process", proc }, { "outTrim", 0.f },
                                                   { "brightness", (float) bright }, { "type", (float) type },
-                                                  { "autoGain", autoG ? 1.f : 0.f }, { "acm", 0.f } } };
+                                                  { "autoGain", autoG ? 1.f : 0.f }, { "acmMode", 0.f } } };
         };
         return {
             P ("Défaut (neutre)",        0.f, 1, 1, false),
@@ -81,12 +91,16 @@ namespace
                 T ("Iridescent : ouvert, un peu plus de corps et d'aigus ; polyvalent."),
                 T ("Radiant : propre à niveau modéré, aigus légèrement adoucis."),
                 T ("Luster : aigus adoucis, sature nettement quand le signal est fort."),
-                T ("Dark Essence : chaud, aigus adoucis, sature nettement quand le signal est fort.") } } };
+                T ("Dark Essence : chaud, aigus adoucis, sature nettement quand le signal est fort.") } },
+            { "acmMode", "ACM", {
+                T ("ACM off : gauche et droite identiques, le modèle d'origine."),
+                T ("Discret : deux canaux de machine bien réglée. Pour un master."),
+                T ("Vivant : une machine qui a vécu, écarts deux fois plus grands. Pour un bus ou un mix."),
+                T ("Ample : écarts nets entre gauche et droite. Pour une piste ou un effet.") } } };
         u.tips = {
             { "inTrim", T ("Input Trim : gain avant le traitement (-10 à +10 dB). Plus le signal entre fort, plus la saturation est sollicitée.") },
             { "process", T ("Process : quantité de traitement (0 à 100 %). À 0 %, le signal passe sans coloration ; plus on monte, plus la couleur et la saturation sont marquées.") },
             { "outTrim", T ("Output Trim : gain de sortie (-6 à +6 dB). Sert aussi à égaliser le volume entre les types, qui ne sortent pas tous au même niveau.") },
-            { "acm", T ("ACM : petits écarts entre gauche et droite dans la saturation, comme deux canaux d'une machine analogique. Dépend de Process ; le grave reste centré. À 0 % : aucun écart. Glisser pour régler.") },
             { "autoGain", T ("Auto Gain : compense la montée de volume due à Process. Il ne gomme pas les écarts de volume entre les types.") } };
         return u;
     }
@@ -121,7 +135,7 @@ void PhoenixIIProcessor::processBlock (juce::AudioBuffer<float>& buf, juce::Midi
     const int nCh = std::min (buf.getNumChannels(), 2);
     const int n   = buf.getNumSamples();
     // en mono, pas d'écart entre canaux
-    engine.set (bright, type, proc, autoG, nCh == 2 ? (double) param ("acm") / 100.0 : 0.0);
+    engine.set (bright, type, proc, autoG, nCh == 2 ? acmDepth ((int) std::lround (param ("acmMode"))) : 0.0);
 
     // Bypass sans clic : fondu entre le signal d'origine et le signal traité (pas de latence)
     for (int i = 0; i < n; ++i)

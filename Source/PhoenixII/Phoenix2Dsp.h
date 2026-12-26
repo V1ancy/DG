@@ -117,14 +117,18 @@ struct Phoenix2Channel
 
 // ACM : deux canaux légèrement différents, comme sur une machine analogique (ajout Dietcoke audio).
 // Gauche et droite reçoivent des écarts opposés sur la saturation et ses filtres : leur moyenne reste
-// sur le modèle d'origine. Un passe-haut à 150 Hz sur la différence garde le sub centré.
-// À 0, la sortie est exactement celle du modèle d'origine ; sans Process, l'ACM ne fait rien.
+// sur le modèle d'origine. Un passe-haut (150 Hz en discret) sur la différence garde le sub centré.
+// Off, la sortie est exactement celle du modèle d'origine ; sans Process, l'ACM ne fait rien.
+// Dose de chaque mode de l'ACM : off, discret, vivant, ample
+inline double acmDepth (int mode) { static const double d[4] = { 0.0, 1.0, 2.0, 3.5 }; return d[std::clamp (mode, 0, 3)]; }
+
 struct Phoenix2Stereo
 {
     Phoenix2Channel main[2], dev[2];
 
     void prepare (double sr)
     {
+        rate = sr; cut = 150.0;
         for (int c = 0; c < 2; ++c)
         {
             main[c].setSampleRate (sr); main[c].reset();
@@ -133,9 +137,12 @@ struct Phoenix2Stereo
         }
     }
 
-    // process et acm : 0..1
+    // process : 0..1 ; acm : voir acmDepth
     void set (int brightness, int type, double process, bool autoGain, double acm)
     {
+        // plus les écarts sont grands, plus le passe-haut monte (150, 212, 281 Hz) : le sub reste centré dans tous les modes
+        const double f = 150.0 * std::sqrt (std::max (1.0, acm));
+        if (f != cut) { cut = f; for (auto& h : hp) h.tune (f, rate); }
         for (int c = 0; c < 2; ++c)
         {
             for (auto* p : { &main[c], &dev[c] })
@@ -165,11 +172,11 @@ private:
     struct HighPass
     {
         double k = 1.4142135623730951, a1 = 1, a2 = 0, a3 = 0, ic1 = 0, ic2 = 0;
-        void prepare (double freq, double sr)
+        void prepare (double freq, double sr) { tune (freq, sr); ic1 = ic2 = 0.0; }
+        void tune (double freq, double sr)
         {
             const double g = std::tan (3.14159265358979323846 * freq / sr);
             a1 = 1.0 / (1.0 + g * (g + k)); a2 = g * a1; a3 = g * a2;
-            ic1 = ic2 = 0.0;
         }
         double process (double x)
         {
@@ -181,4 +188,5 @@ private:
         }
     };
     HighPass hp[2];
+    double rate = 44100.0, cut = 150.0;
 };
