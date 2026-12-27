@@ -21,6 +21,7 @@ Type (Luminescent/Iridescent/Radiant/Luster/Dark Essence), Auto Gain.
 ## Phoenix II
 Plugin distinct (code `Phn2`), dans `Source/PhoenixII`. Moteur fidèle au JSFX JClones_Phoenix 1.1.3, interface d'origine
 en rendu lisse, et ACM : petits écarts opposés entre gauche et droite dans la saturation, sans toucher au grave (off, discret, vivant, ample).
+Canaux : stéréo, M/S (un étage pour le centre, un pour les côtés), Mid seul ou Side seul.
 Le premier Phoenix est conservé tel quel pour les projets existants : il oublie le facteur `a3` du type sur la quantité
 ajoutée, donc il dose le traitement plus fort que le JSFX (sauf en Luster).
 

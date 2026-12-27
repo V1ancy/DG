@@ -185,6 +185,35 @@ int main()
         }
     }
 
+    // ---- Phoenix II, canaux
+    {
+        double st = 0, center = 0, midS = 0, sideM = 0, leak = 0, p0 = 0, moved = 0; unsigned q = 1;
+        auto rnd = [&] { q = q * 1664525u + 1013904223u; return q / 4294967296.0 - 0.5; };
+        for (int type = 0; type < 5; ++type) for (double acm : { 0.0, 2.0 })
+        {
+            Phoenix2MidSide a, b, c, d, e, z; Phoenix2Stereo o;
+            for (auto* x : { &a, &b, &c, &d, &e, &z }) { x->prepare (44100); x->set (1, type, x == &z ? 0.0 : 0.6, false, acm); }
+            o.prepare (44100); o.set (1, type, 0.6, false, acm);
+            for (int n = 0; n < 20000; ++n)
+            {
+                const double L = 0.8 * rnd(), R = 0.8 * rnd();
+                double l = L, r = R; const double ol = o.process (0, L), orr = o.process (1, R);
+                a.process (Phoenix2MidSide::stereo, l, r); st = std::max ({ st, std::abs (l - ol), std::abs (r - orr) });
+                l = L; r = R; z.process (Phoenix2MidSide::both, l, r); p0 = std::max ({ p0, std::abs (l - L), std::abs (r - R) });
+                if (acm > 0) continue;                                       // l'ACM écarte gauche et droite, c'est son rôle
+                l = L; r = R; c.process (Phoenix2MidSide::midOnly, l, r); midS = std::max (midS, std::abs ((l - r) - (L - R)));
+                moved = std::max (moved, std::abs ((l + r) - (L + R)));
+                l = L; r = R; d.process (Phoenix2MidSide::sideOnly, l, r); sideM = std::max (sideM, std::abs ((l + r) - (L + R)));
+                l = r = L; e.process (Phoenix2MidSide::both, l, r); center = std::max (center, std::abs (l - ol)); leak = std::max (leak, std::abs (l - r));
+            }
+        }
+        check (st == 0.0, "Phoenix II stereo : identique a avant", st);
+        check (p0 < 1e-12, "Phoenix II M/S, Process 0 % : signal intact", p0);
+        check (center < 1e-12 && leak < 1e-12, "Phoenix II M/S : un son centre sort comme en stereo", center);
+        check (midS < 1e-12 && moved > 0.01, "Phoenix II Mid : cotes intacts, centre traite", midS);
+        check (sideM < 1e-12, "Phoenix II Side : centre intact", sideM);
+    }
+
     std::printf (failures == 0 ? "\nTous les tests passent.\n" : "\n%d echec(s).\n", failures);
     return failures == 0 ? 0 : 1;
 }

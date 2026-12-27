@@ -190,3 +190,29 @@ private:
     HighPass hp[2];
     double rate = 44100.0, cut = 150.0;
 };
+
+// Canaux : stéréo (l'original), Mid et Side traités chacun par sa propre machine, ou l'un des deux seulement.
+// Mid = (G + D) / 2 : un son centré entre au même niveau qu'en stéréo et sort identique. Chaque machine garde ses deux canaux,
+// l'un pour la sortie gauche, l'autre pour la droite : l'ACM reste un écart entre gauche et droite, pas entre Mid et Side.
+struct Phoenix2MidSide
+{
+    enum Mode { stereo, both, midOnly, sideOnly };
+    Phoenix2Stereo main, side;        // main : gauche et droite, ou Mid
+
+    void prepare (double sr) { main.prepare (sr); side.prepare (sr); }
+    void set (int brightness, int type, double process, bool autoGain, double acm)
+    {
+        main.set (brightness, type, process, autoGain, acm);
+        side.set (brightness, type, process, autoGain, acm);
+    }
+    void process (int mode, double& l, double& r)
+    {
+        if (mode == stereo) { l = main.process (0, l); r = main.process (1, r); return; }
+        const double m = 0.5 * (l + r), s = 0.5 * (l - r);
+        double ml = m, mr = m, sl = s, sr = s;
+        if (mode != sideOnly) { ml = main.process (0, m); mr = main.process (1, m); }
+        if (mode != midOnly)  { sl = side.process (0, s); sr = side.process (1, s); }
+        l = ml + sl;
+        r = mr - sr;
+    }
+};

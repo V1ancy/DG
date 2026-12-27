@@ -9,7 +9,7 @@ namespace px2
 {
 using juce::Colour;
 const Colour text (0xff282828), selected (0xff293f59), teal (0xff24797d), box (0xff111111);
-constexpr int baseW = 830, baseH = 304, top = 34;     // grille d'origine : caractères de 10 x 20
+constexpr int baseW = 830, baseH = 328, top = 34;     // grille d'origine : caractères de 10 x 20
 constexpr float knobRadius = 43.0f;
 inline int col (int c) { return (c + 3) * 10; }
 inline int row (int r) { return top + (r + 1) * 20; }
@@ -255,8 +255,10 @@ public:
         addChoice ("type", 0, "Luminescent", 66, 2);    addChoice ("type", 1, "Iridescent", 67, 3);
         addChoice ("type", 2, "Radiant", 68, 4);        addChoice ("type", 3, "Luster", 67, 5);
         addChoice ("type", 4, "Dark Essence", 66, 6);
-        addChoice ("acmMode", 0, "off", 28, 11);        addChoice ("acmMode", 1, "discret", 33, 11);
-        addChoice ("acmMode", 2, "vivant", 42, 11);     addChoice ("acmMode", 3, "ample", 50, 11);
+        addChoice ("channels", 0, ui::T ("stéréo"), 28, 11); addChoice ("channels", 1, "m/s", 36, 11);
+        addChoice ("channels", 2, "mid", 41, 11);       addChoice ("channels", 3, "side", 46, 11);
+        addChoice ("acmMode", 0, "off", 28, 12);        addChoice ("acmMode", 1, "discret", 33, 12);
+        addChoice ("acmMode", 2, "vivant", 42, 12);     addChoice ("acmMode", 3, "ample", 50, 12);
 
         presets.setTooltip (ui::T ("Presets d'usine : points de départ, à affiner à l'oreille."));
         presets.valueText = [] { return juce::String ("Presets"); };
@@ -307,7 +309,8 @@ public:
         drawGrid (g, "-10 DB 10", col (1), row (7), t);
         drawGrid (g, "0     100", col (15), row (7), t);
         drawGrid (g, "-6  DB  6", col (29), row (7), t);
-        drawGrid (g, "ACM", col (23), row (11), t);
+        drawGrid (g, "CANAUX", col (20), row (11), t);
+        drawGrid (g, "ACM", col (23), row (12), t);
         g.setColour (text.withAlpha (0.35f * fade));
         for (int i = 0; i < 3; ++i)
             for (double a : { -0.75, -0.375, 0.0, 0.375, 0.75 })
@@ -315,7 +318,7 @@ public:
                 const auto p = ui::polar (knobCentre (i), 52.0f, (float) (a * juce::MathConstants<double>::pi));
                 g.fillEllipse (p.x - 1.2f, p.y - 1.2f, 2.4f, 2.4f);
             }
-        drawGrid (g, "Dietcoke audio", 660, row (11), teal);
+        drawGrid (g, "Dietcoke audio", 660, row (12), teal);
     }
 
 private:

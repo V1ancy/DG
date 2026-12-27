@@ -25,7 +25,8 @@ public:
     }
 
 private:
-    Phoenix2Stereo engine;
+    Phoenix2MidSide engine;
+    int channels = 0;
     double wetGain = 1.0, rampCoef = 0.001;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (PhoenixIIProcessor)
@@ -53,6 +54,8 @@ namespace
         l.add (std::make_unique<AudioParameterBool> (ParameterID { "autoGain", 1 }, "Auto Gain", false));
         l.add (std::make_unique<AudioParameterChoice> (ParameterID { "acmMode", 2 }, "ACM",
                StringArray { "Off", "Discret", "Vivant", "Ample" }, 0));
+        l.add (std::make_unique<AudioParameterChoice> (ParameterID { "channels", 3 }, "Canaux",
+               StringArray { T ("Stéréo"), "M/S", "Mid", "Side" }, 0));
         return l;
     }
 
@@ -62,7 +65,7 @@ namespace
         auto P = [] (const char* n, float proc, int bright, int type, bool autoG) {
             return DgProcessor::Preset { T (n), { { "inTrim", 0.f }, { "process", proc }, { "outTrim", 0.f },
                                                   { "brightness", (float) bright }, { "type", (float) type },
-                                                  { "autoGain", autoG ? 1.f : 0.f }, { "acmMode", 0.f } } };
+                                                  { "autoGain", autoG ? 1.f : 0.f }, { "acmMode", 0.f }, { "channels", 0.f } } };
         };
         return {
             P ("Défaut (neutre)",        0.f, 1, 1, false),
@@ -96,7 +99,12 @@ namespace
                 T ("ACM off : gauche et droite identiques, le modèle d'origine."),
                 T ("Discret : deux canaux de machine bien réglée. Pour un master."),
                 T ("Vivant : une machine qui a vécu, écarts deux fois plus grands. Pour un bus ou un mix."),
-                T ("Ample : écarts nets entre gauche et droite. Pour une piste ou un effet.") } } };
+                T ("Ample : écarts nets entre gauche et droite. Pour une piste ou un effet.") } },
+            { "channels", "CANAUX", {
+                T ("Stéréo : gauche et droite traitées séparément, comme l'original."),
+                T ("M/S : le centre et les côtés passent chacun dans leur propre étage. Un centre fort ne fait plus saturer les côtés."),
+                T ("Mid : seul le centre est traité (kick, basse, voix). Les côtés passent sans saturation."),
+                T ("Side : seuls les côtés sont traités. Le centre passe sans saturation.") } } };
         u.tips = {
             { "inTrim", T ("Input Trim : gain avant le traitement (-10 à +10 dB). Plus le signal entre fort, plus la saturation est sollicitée.") },
             { "process", T ("Process : quantité de traitement (0 à 100 %). À 0 %, le signal passe sans coloration ; plus on monte, plus la couleur et la saturation sont marquées.") },
@@ -116,6 +124,7 @@ void PhoenixIIProcessor::prepareToPlay (double sr, int)
     engine.prepare (sr);
     rampCoef = 1.0 - std::exp (-1.0 / (0.010 * sr));
     wetGain = bypassOn() ? 0.0 : 1.0;
+    channels = (int) std::lround (param ("channels"));
 }
 
 void PhoenixIIProcessor::processBlock (juce::AudioBuffer<float>& buf, juce::MidiBuffer&)
@@ -130,24 +139,25 @@ void PhoenixIIProcessor::processBlock (juce::AudioBuffer<float>& buf, juce::Midi
     const int type    = (int) std::lround (param ("type"));
     const double proc = (double) param ("process") / 100.0;
     const bool autoG  = param ("autoGain") > 0.5f;
-    const double target = bypassOn() ? 0.0 : 1.0;
+    const bool off = bypassOn();
+    const int wanted = (int) std::lround (param ("channels"));
 
     const int nCh = std::min (buf.getNumChannels(), 2);
     const int n   = buf.getNumSamples();
     // en mono, pas d'écart entre canaux
     engine.set (bright, type, proc, autoG, nCh == 2 ? acmDepth ((int) std::lround (param ("acmMode"))) : 0.0);
 
-    // Bypass sans clic : fondu entre le signal d'origine et le signal traité (pas de latence)
+    // Bypass sans clic : fondu entre le signal d'origine et le signal traité (pas de latence).
+    // Changer de canaux passe par le même fondu : retour au signal d'origine, changement, puis retour au signal traité
     for (int i = 0; i < n; ++i)
     {
-        wetGain += (target - wetGain) * rampCoef;
-        for (int c = 0; c < nCh; ++c)
-        {
-            float* d = buf.getWritePointer (c);
-            const double x = d[i];
-            const double y = engine.process (c, x * inG) * outG;
-            d[i] = (float) (x + wetGain * (y - x));
-        }
+        if (channels != wanted && (wetGain < 0.001 || nCh < 2)) channels = wanted;
+        wetGain += ((off || channels != wanted ? 0.0 : 1.0) - wetGain) * rampCoef;
+        double x[2] { 0.0, 0.0 }, y[2];
+        for (int c = 0; c < nCh; ++c) { x[c] = buf.getSample (c, i); y[c] = x[c] * inG; }
+        if (nCh == 2) engine.process (channels, y[0], y[1]);
+        else if (nCh == 1) y[0] = engine.main.process (0, y[0]);
+        for (int c = 0; c < nCh; ++c) buf.setSample (c, i, (float) (x[c] + wetGain * (y[c] * outG - x[c])));
     }
 }
 
